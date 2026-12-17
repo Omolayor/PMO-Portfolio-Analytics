@@ -1,0 +1,7859 @@
+// Measures that render HTML/SVG KPI cards, tables and panels (12)
+// Extracted from the Power BI model (template export). Home table: 'Portfolio Measures'.
+// Grouped by the model's display folders. Only measures used by the Portfolio Health, Delivery Risk and
+// Value & Decisions pages (and their dependencies) are included.
+
+// ======================================================================
+// 08 Portfolio Health Page
+// ======================================================================
+
+// [Project Benefit Bar SVG]
+Project Benefit Bar SVG =
+/*
+    Display thresholds:
+    100% = source plan
+    80%  = editable review tolerance, not project RAG
+*/
+
+VAR GreenThreshold =
+    1.0
+
+VAR AmberThreshold =
+    0.8
+
+VAR R =
+    [Benefit Realisation %]
+
+VAR HasProject =
+    [Projects As Of] > 0
+
+
+/* =========================================================
+   DARK MODE STATUS COLOUR
+========================================================= */
+
+VAR Colour =
+    SWITCH (
+        TRUE (),
+
+        ISBLANK ( R ),
+            "#808080",
+
+        R >= GreenThreshold,
+            "#218C83",
+
+        R >= AmberThreshold,
+            "#B68125",
+
+        "#D8656F"
+    )
+
+
+/* =========================================================
+   BAR WIDTH
+========================================================= */
+
+VAR W =
+    FORMAT (
+        MAX (
+            0,
+            MIN (
+                1,
+                COALESCE ( R, 0 )
+            )
+        ) * 64,
+        "0.0",
+        "en-US"
+    )
+
+
+/* =========================================================
+   LABEL
+========================================================= */
+
+VAR Label =
+    IF (
+        ISBLANK ( R ),
+        "N/A",
+        FORMAT (
+            R,
+            "0.0%",
+            "en-US"
+        )
+    )
+
+
+/* =========================================================
+   SVG
+========================================================= */
+
+VAR Svg =
+    "
+    <svg
+        xmlns='http://www.w3.org/2000/svg'
+        width='130'
+        height='30'
+        viewBox='0 0 130 30'
+    >
+
+        <title>
+            Benefit attainment: green at least 100 percent,
+            amber 80 to below 100 percent,
+            red below 80 percent.
+            N/A means ratio undefined.
+            Display thresholds, not project RAG.
+            Bar capped at 100 percent; label uncapped.
+        </title>
+
+        " &
+
+        IF (
+            ISBLANK ( R ),
+
+            "
+            <path
+                d='M2 15H66'
+                stroke='#5A5D61'
+                stroke-width='2'
+                stroke-dasharray='3 3'
+            />
+            ",
+
+            "
+            <rect
+                x='2'
+                y='11'
+                width='64'
+                height='8'
+                rx='4'
+                fill='#45484D'
+            />
+
+            <rect
+                x='2'
+                y='11'
+                width='" & W & "'
+                height='8'
+                rx='4'
+                fill='" & Colour & "'
+            >
+
+                <animate
+                    attributeName='width'
+                    from='0'
+                    to='" & W & "'
+                    dur='1.2s'
+                    repeatCount='1'
+                    fill='freeze'
+                />
+
+            </rect>
+            "
+        ) &
+
+        "
+
+        <text
+            x='126'
+            y='20'
+            text-anchor='end'
+            font-family='Segoe UI,Arial,sans-serif'
+            font-size='13'
+            font-weight='500'
+            fill='#E8EAEC'
+        >" &
+
+            Label &
+
+        "</text>
+
+    </svg>
+    "
+
+
+RETURN
+
+    IF (
+        HasProject,
+
+        "data:image/svg+xml;utf8,"
+            &
+        SUBSTITUTE (
+            SUBSTITUTE (
+                Svg,
+                "%",
+                "%25"
+            ),
+            "#",
+            "%23"
+        )
+    )
+// ======================================================================
+// 08 Portfolio Health Page\HTML
+// ======================================================================
+
+// [P1 KPI Cards HTML]
+P1 KPI Cards HTML =
+VAR H = [Portfolio Health - Project Average]
+VAR P = [Projects As Of]
+VAR A = [Red Amber Project Share]
+VAR O = [Forecast Cost Overrun %]
+VAR R = [Benefit Realisation %]
+VAR F = [PMO Reporting Freshness %]
+
+VAR _RedProjects =
+    [Red Projects]
+
+VAR _AmberProjects =
+    [Amber Projects]
+
+VAR _AttentionCount =
+    IF (
+        ISBLANK ( _RedProjects ) &&
+        ISBLANK ( _AmberProjects ),
+        BLANK (),
+        COALESCE ( _RedProjects, 0 ) +
+        COALESCE ( _AmberProjects, 0 )
+    )
+
+
+/* =========================================================
+   ORIGINAL DONUT COLOUR LOGIC
+========================================================= */
+
+VAR _Green = "#218C83"
+VAR _Amber = "#B68125"
+
+-- Dark-mode equivalent of the original light grey ring track
+VAR _Track = "#45484D"
+
+
+/* =========================================================
+   HEALTH SCALE
+========================================================= */
+
+VAR __HealthRod =
+    "
+    <div
+        class='healthrod'
+        role='img'
+        aria-label='Health score " &
+            IF (
+                ISBLANK ( H ),
+                "unavailable",
+                FORMAT ( H, "0.0", "en-US" ) &
+                " out of 100"
+            ) &
+        "'>
+
+        <div
+            class='healthtrack'
+            style='
+                background:" &
+                IF (
+                    ISBLANK ( H ),
+                    "#45484D",
+                    "linear-gradient(
+                        90deg,
+                        #BD4650 0%,
+                        #B68125 50%,
+                        #218C83 100%
+                    )"
+                ) &
+            ";
+            '
+        >
+
+            " &
+            IF (
+                ISBLANK ( H ),
+                "",
+                "
+                <span
+                    class='healthpointer'
+                    style='
+                        --health-position:" &
+                        FORMAT (
+                            MAX (
+                                0,
+                                MIN ( 100, H )
+                            ),
+                            "0.0",
+                            "en-US"
+                        ) &
+                        "%
+                    '>
+                </span>
+                "
+            ) & "
+
+        </div>
+
+        <div class='healthticks'>
+            <span>0</span>
+            <span>50</span>
+            <span>100</span>
+        </div>
+
+    </div>
+    "
+
+
+RETURN
+
+"
+<style>
+
+*{
+    box-sizing:border-box;
+}
+
+html,
+body{
+    margin:0;
+    padding:0;
+    background:transparent;
+}
+
+
+/* =========================================================
+   OUTER WRAPPER
+========================================================= */
+
+.strip{
+    width:100%;
+    height:100%;
+
+    padding:3px 4px 0 4px;
+
+    font-family:'Segoe UI',Arial,sans-serif;
+
+    color:#F4F6F7;
+
+    font-variant-numeric:tabular-nums;
+}
+
+
+/* =========================================================
+   KPI ROW
+========================================================= */
+
+.row{
+    width:100%;
+
+    display:grid;
+
+    grid-template-columns:
+        repeat(5,minmax(0,1fr));
+
+    gap:14px;
+
+    align-items:stretch;
+}
+
+
+/* =========================================================
+   KPI CARDS
+========================================================= */
+
+.k{
+    position:relative;
+
+    min-width:0;
+    min-height:180px;
+
+    display:flex;
+    flex-direction:column;
+
+    padding:14px 15px 12px 15px;
+
+    background:#303235;
+border:
+    1px solid
+    #4F5053;
+
+    border-radius:11px;
+
+    overflow:hidden;
+
+    box-shadow:
+        0 3px 10px
+        rgba(0,0,0,.18);
+
+    transition:
+        border-color .18s ease,
+        box-shadow .18s ease,
+        transform .18s ease;
+}
+
+
+.k:hover{
+    border-color:
+        rgba(255,255,255,.11);
+
+    box-shadow:
+        0 7px 18px
+        rgba(0,0,0,.22);
+
+    transform:
+        translateY(-1px);
+}
+
+
+.k:before{
+    content:'';
+
+    position:absolute;
+
+    left:14px;
+    right:14px;
+    top:0;
+
+    height:1px;
+
+    background:
+        linear-gradient(
+            90deg,
+            transparent,
+            rgba(255,255,255,.07),
+            transparent
+        );
+
+    pointer-events:none;
+}
+
+
+/* =========================================================
+   TITLE
+========================================================= */
+
+.t{
+    min-height:20px;
+
+    font-size:15px;
+    line-height:1.2;
+
+    font-weight:600;
+
+    letter-spacing:-.01em;
+
+    color:#F1F3F4;
+
+    white-space:nowrap;
+
+    overflow:hidden;
+    text-overflow:ellipsis;
+}
+
+
+/* =========================================================
+   MAIN BODY
+========================================================= */
+
+.body{
+    flex:1;
+
+    min-width:0;
+    min-height:112px;
+
+    display:flex;
+
+    align-items:center;
+    justify-content:space-between;
+
+    gap:10px;
+}
+
+
+/* =========================================================
+   KPI VALUE
+========================================================= */
+
+.metric{
+    min-width:0;
+    flex:1;
+}
+
+
+.v{
+    font-size:32px;
+
+    line-height:1.08;
+
+    font-weight:600;
+
+    letter-spacing:-.035em;
+
+    color:#F7F8F9;
+
+    white-space:nowrap;
+}
+
+
+.sub{
+    margin-top:5px;
+
+    font-size:13px;
+
+    line-height:1.3;
+
+    font-weight:400;
+
+    color:#AFB5BB;
+}
+
+
+/* =========================================================
+   DONUT
+========================================================= */
+
+.rw{
+    position:relative;
+
+    width:106px;
+    height:106px;
+
+    flex:
+        0 0
+        106px;
+}
+
+
+.ring{
+    display:block;
+
+    width:106px;
+    height:106px;
+}
+
+
+.tick{
+    animation:
+        tickReveal
+        .4s
+        ease
+        both;
+
+    animation-delay:
+        var(--delay);
+}
+
+
+@keyframes tickReveal{
+
+    from{
+        opacity:.20;
+    }
+
+    to{
+        opacity:1;
+    }
+
+}
+
+
+/* =========================================================
+   DONUT CENTER VALUE
+========================================================= */
+
+.ringvalue{
+    position:absolute;
+
+    left:0;
+    top:36px;
+
+    width:106px;
+
+    text-align:center;
+
+    font-size:19px;
+
+    line-height:21px;
+
+    font-weight:600;
+
+    letter-spacing:-.025em;
+
+    color:#F7F8F9;
+}
+
+
+.ringcaption{
+    position:absolute;
+
+    left:0;
+    top:61px;
+
+    width:106px;
+
+    text-align:center;
+
+    font-size:11px;
+
+    line-height:12px;
+
+    font-weight:400;
+
+    color:#969DA4;
+
+    white-space:nowrap;
+}
+
+
+/* =========================================================
+   DETAIL
+========================================================= */
+
+.detail{
+    min-height:24px;
+
+    margin-top:7px;
+
+    padding-top:7px;
+
+    border-top:
+        1px solid
+        rgba(255,255,255,.075);
+
+    font-size:12.5px;
+
+    line-height:1.35;
+
+    font-weight:400;
+
+    color:#969DA4;
+
+    white-space:nowrap;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+}
+
+
+/* =========================================================
+   HEALTH SCALE
+========================================================= */
+
+.healthrod{
+    width:156px;
+
+    max-width:100%;
+
+    margin-top:10px;
+}
+
+
+.healthtrack{
+    position:relative;
+
+    width:100%;
+
+    height:7px;
+
+    border-radius:5px;
+}
+
+
+.healthpointer{
+    display:block;
+
+    position:absolute;
+
+    top:-4px;
+
+    left:
+        var(--health-position);
+
+    width:3px;
+    height:15px;
+
+    border-radius:2px;
+
+    background:#DDE3E6;
+
+    box-shadow:
+        0 0 0 2px #303235,
+        0 0 0 3px #DDE3E6;
+
+    transform:
+        translateX(-50%);
+
+    animation:
+        healthRead
+        1.05s
+        ease-out
+        both;
+}
+
+
+.healthticks{
+    display:flex;
+
+    justify-content:space-between;
+
+    margin-top:4px;
+
+    font-size:11px;
+
+    line-height:11px;
+
+    color:#858C93;
+}
+
+
+@keyframes healthRead{
+
+    from{
+        left:0;
+    }
+
+    to{
+        left:
+            var(--health-position);
+    }
+
+}
+
+
+/* =========================================================
+   REPORT SCOPE
+========================================================= */
+
+.scope{
+    margin-top:8px;
+
+    padding-left:2px;
+
+    font-size:12px;
+
+    line-height:15px;
+
+    font-weight:400;
+
+    color:#838A91;
+
+    white-space:nowrap;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+}
+
+
+/* =========================================================
+   REDUCED MOTION
+========================================================= */
+
+@media(prefers-reduced-motion:reduce){
+
+    .tick,
+    .healthpointer{
+        animation:none !important;
+    }
+
+    .k{
+        transition:none !important;
+    }
+
+    .k:hover{
+        transform:none;
+    }
+
+}
+
+</style>
+
+
+<div class='strip'>
+
+<div class='row'>
+
+
+<!-- =====================================================
+     01 — PROJECTS IN VIEW
+     ORIGINAL LOGIC: GREEN
+===================================================== -->
+
+<div class='k'>
+
+    <div class='t'>
+        Projects in view
+    </div>
+
+    <div class='body'>
+
+        <div class='metric'>
+
+            <div class='v'>" &
+
+                IF (
+                    ISBLANK ( P ),
+                    "—",
+                    FORMAT (
+                        P,
+                        "0",
+                        "en-US"
+                    )
+                ) &
+
+            "</div>
+
+            <div class='sub'>
+                All selected lifecycle statuses
+            </div>
+
+        </div>
+
+
+        <div
+            class='rw'
+            role='img'
+            aria-label='" &
+
+                IF (
+                    ISBLANK ( F ),
+                    "—",
+                    FORMAT (
+                        F,
+                        "0%",
+                        "en-US"
+                    ) &
+                    " reported now"
+                ) &
+
+            "'>
+
+
+            <svg
+                class='ring'
+                viewBox='0 0 120 120'
+                aria-hidden='true'
+                xmlns='http://www.w3.org/2000/svg'
+            >" &
+
+                CONCATENATEX (
+
+                    GENERATESERIES ( 0, 39 ),
+
+                    VAR N =
+                        [Value]
+
+                    VAR Lit =
+                        NOT ISBLANK ( F )
+                            &&
+                        N <
+                            ROUND (
+                                MAX (
+                                    0,
+                                    MIN ( 1, F )
+                                )
+                                    * 40,
+                                0
+                            )
+
+                    RETURN
+
+                        "
+                        <g
+                            transform='rotate(" &
+                                FORMAT (
+                                    N * 9,
+                                    "0",
+                                    "en-US"
+                                ) &
+                                " 60 60)'
+                        >
+
+                            <rect
+                                class='tick'
+
+                                x='57.7'
+                                y='5'
+
+                                width='4.6'
+                                height='13'
+
+                                rx='1.3'
+
+                                fill='" &
+                                    IF (
+                                        Lit,
+                                        _Green,
+                                        _Track
+                                    ) &
+                                "'
+
+                                style='--delay:" &
+                                    FORMAT (
+                                        N * 0.015,
+                                        "0.000",
+                                        "en-US"
+                                    ) &
+                                "s'
+                            />
+
+                        </g>
+                        ",
+
+                    "",
+
+                    [Value],
+                    ASC
+                ) &
+
+            "</svg>
+
+
+            <div class='ringvalue'>" &
+
+                IF (
+                    ISBLANK ( F ),
+                    "—",
+                    FORMAT (
+                        F,
+                        "0%",
+                        "en-US"
+                    )
+                ) &
+
+            "</div>
+
+
+            <div class='ringcaption'>
+                reported now
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class='detail'>" &
+
+        IF (
+            ISBLANK (
+                [Delivery Projects Reporting This Month]
+            ),
+            "—",
+            FORMAT (
+                [Delivery Projects Reporting This Month],
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " reported · " &
+
+        IF (
+            ISBLANK (
+                [Carried Forward Projects]
+            ),
+            "—",
+            FORMAT (
+                [Carried Forward Projects],
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " carried snapshots
+
+    </div>
+
+</div>
+
+
+
+<!-- =====================================================
+     02 — PORTFOLIO HEALTH
+     ORIGINAL LOGIC: GREEN
+===================================================== -->
+
+<div class='k'>
+
+    <div class='t'>
+        Portfolio health
+    </div>
+
+    <div class='body'>
+
+        <div class='metric'>
+
+            <div class='v'>" &
+
+                IF (
+                    ISBLANK ( H ),
+                    "—",
+                    FORMAT (
+                        H,
+                        "0.0",
+                        "en-US"
+                    )
+                ) &
+
+            "</div>
+
+            <div class='sub'>
+                Unweighted project average
+            </div>
+
+            " & __HealthRod & "
+
+        </div>
+
+
+        <div
+            class='rw'
+            role='img'
+            aria-label='" &
+
+                IF (
+                    ISBLANK ( H ),
+                    "—",
+                    FORMAT (
+                        H,
+                        "0.0",
+                        "en-US"
+                    ) &
+                    " out of 100"
+                ) &
+
+            "'>
+
+
+            <svg
+                class='ring'
+                viewBox='0 0 120 120'
+                aria-hidden='true'
+                xmlns='http://www.w3.org/2000/svg'
+            >" &
+
+                CONCATENATEX (
+
+                    GENERATESERIES ( 0, 39 ),
+
+                    VAR N =
+                        [Value]
+
+                    VAR Lit =
+                        NOT ISBLANK ( H / 100 )
+                            &&
+                        N <
+                            ROUND (
+                                MAX (
+                                    0,
+                                    MIN (
+                                        1,
+                                        H / 100
+                                    )
+                                )
+                                    * 40,
+                                0
+                            )
+
+                    RETURN
+
+                        "
+                        <g
+                            transform='rotate(" &
+                                FORMAT (
+                                    N * 9,
+                                    "0",
+                                    "en-US"
+                                ) &
+                                " 60 60)'
+                        >
+
+                            <rect
+                                class='tick'
+
+                                x='57.7'
+                                y='5'
+
+                                width='4.6'
+                                height='13'
+
+                                rx='1.3'
+
+                                fill='" &
+                                    IF (
+                                        Lit,
+                                        _Green,
+                                        _Track
+                                    ) &
+                                "'
+
+                                style='--delay:" &
+                                    FORMAT (
+                                        N * 0.015,
+                                        "0.000",
+                                        "en-US"
+                                    ) &
+                                "s'
+                            />
+
+                        </g>
+                        ",
+
+                    "",
+
+                    [Value],
+                    ASC
+                ) &
+
+            "</svg>
+
+
+            <div class='ringvalue'>" &
+
+                IF (
+                    ISBLANK ( H ),
+                    "—",
+                    FORMAT (
+                        H,
+                        "0.0",
+                        "en-US"
+                    )
+                ) &
+
+            "</div>
+
+
+            <div class='ringcaption'>
+                out of 100
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class='detail'>" &
+
+        IF (
+            ISBLANK (
+                [3M Deteriorating Projects]
+            ),
+            "—",
+            FORMAT (
+                [3M Deteriorating Projects],
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " projects declined twice in 3 months
+
+    </div>
+
+</div>
+
+
+
+<!-- =====================================================
+     03 — PROJECTS NEEDING ATTENTION
+     ORIGINAL LOGIC: AMBER
+===================================================== -->
+
+<div class='k'>
+
+    <div class='t'>
+        Projects needing attention
+    </div>
+
+    <div class='body'>
+
+        <div class='metric'>
+
+            <div class='v'>" &
+
+                IF (
+                    ISBLANK ( _AttentionCount ),
+                    "—",
+                    FORMAT (
+                        _AttentionCount,
+                        "0",
+                        "en-US"
+                    )
+                ) &
+
+            "</div>
+
+            <div class='sub'>
+                Red + amber projects
+            </div>
+
+        </div>
+
+
+        <div
+            class='rw'
+            role='img'
+            aria-label='" &
+
+                IF (
+                    ISBLANK ( A ),
+                    "—",
+                    FORMAT (
+                        A,
+                        "0%",
+                        "en-US"
+                    ) &
+                    " of projects"
+                ) &
+
+            "'>
+
+
+            <svg
+                class='ring'
+                viewBox='0 0 120 120'
+                aria-hidden='true'
+                xmlns='http://www.w3.org/2000/svg'
+            >" &
+
+                CONCATENATEX (
+
+                    GENERATESERIES ( 0, 39 ),
+
+                    VAR N =
+                        [Value]
+
+                    VAR Lit =
+                        NOT ISBLANK ( A )
+                            &&
+                        N <
+                            ROUND (
+                                MAX (
+                                    0,
+                                    MIN ( 1, A )
+                                )
+                                    * 40,
+                                0
+                            )
+
+                    RETURN
+
+                        "
+                        <g
+                            transform='rotate(" &
+                                FORMAT (
+                                    N * 9,
+                                    "0",
+                                    "en-US"
+                                ) &
+                                " 60 60)'
+                        >
+
+                            <rect
+                                class='tick'
+
+                                x='57.7'
+                                y='5'
+
+                                width='4.6'
+                                height='13'
+
+                                rx='1.3'
+
+                                fill='" &
+                                    IF (
+                                        Lit,
+                                        _Amber,
+                                        _Track
+                                    ) &
+                                "'
+
+                                style='--delay:" &
+                                    FORMAT (
+                                        N * 0.015,
+                                        "0.000",
+                                        "en-US"
+                                    ) &
+                                "s'
+                            />
+
+                        </g>
+                        ",
+
+                    "",
+
+                    [Value],
+                    ASC
+                ) &
+
+            "</svg>
+
+
+            <div class='ringvalue'>" &
+
+                IF (
+                    ISBLANK ( A ),
+                    "—",
+                    FORMAT (
+                        A,
+                        "0%",
+                        "en-US"
+                    )
+                ) &
+
+            "</div>
+
+
+            <div class='ringcaption'>
+                of projects
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class='detail'>" &
+
+        IF (
+            ISBLANK ( _RedProjects ),
+            "—",
+            FORMAT (
+                _RedProjects,
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " red · " &
+
+        IF (
+            ISBLANK ( _AmberProjects ),
+            "—",
+            FORMAT (
+                _AmberProjects,
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " amber · " &
+
+        IF (
+            ISBLANK ( P ),
+            "—",
+            FORMAT (
+                P,
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " in scope
+
+    </div>
+
+</div>
+
+
+
+<!-- =====================================================
+     04 — FORECAST BUDGET OVERRUN
+     ORIGINAL LOGIC: AMBER
+===================================================== -->
+
+<div class='k'>
+
+    <div class='t'>
+        Forecast budget overrun
+    </div>
+
+    <div class='body'>
+
+        <div class='metric'>
+
+            <div class='v'>" &
+
+                IF (
+                    ISBLANK (
+                        [Forecast Cost Overrun EUR]
+                    ),
+                    "—",
+                    "€" &
+                    FORMAT (
+                        [Forecast Cost Overrun EUR]
+                            / 1000000,
+                        "0.00",
+                        "en-US"
+                    ) &
+                    "m"
+                ) &
+
+            "</div>
+
+            <div class='sub'>
+                Forecast cost less budget
+            </div>
+
+        </div>
+
+
+        <div
+            class='rw'
+            role='img'
+            aria-label='" &
+
+                IF (
+                    ISBLANK ( O ),
+                    "—",
+                    FORMAT (
+                        O,
+                        "0.0%",
+                        "en-US"
+                    ) &
+                    " of budget"
+                ) &
+
+            "'>
+
+
+            <svg
+                class='ring'
+                viewBox='0 0 120 120'
+                aria-hidden='true'
+                xmlns='http://www.w3.org/2000/svg'
+            >" &
+
+                CONCATENATEX (
+
+                    GENERATESERIES ( 0, 39 ),
+
+                    VAR N =
+                        [Value]
+
+                    VAR Lit =
+                        NOT ISBLANK ( ABS ( O ) )
+                            &&
+                        N <
+                            ROUND (
+                                MAX (
+                                    0,
+                                    MIN (
+                                        1,
+                                        ABS ( O )
+                                    )
+                                )
+                                    * 40,
+                                0
+                            )
+
+                    RETURN
+
+                        "
+                        <g
+                            transform='rotate(" &
+                                FORMAT (
+                                    N * 9,
+                                    "0",
+                                    "en-US"
+                                ) &
+                                " 60 60)'
+                        >
+
+                            <rect
+                                class='tick'
+
+                                x='57.7'
+                                y='5'
+
+                                width='4.6'
+                                height='13'
+
+                                rx='1.3'
+
+                                fill='" &
+                                    IF (
+                                        Lit,
+                                        _Amber,
+                                        _Track
+                                    ) &
+                                "'
+
+                                style='--delay:" &
+                                    FORMAT (
+                                        N * 0.015,
+                                        "0.000",
+                                        "en-US"
+                                    ) &
+                                "s'
+                            />
+
+                        </g>
+                        ",
+
+                    "",
+
+                    [Value],
+                    ASC
+                ) &
+
+            "</svg>
+
+
+            <div class='ringvalue'>" &
+
+                IF (
+                    ISBLANK ( O ),
+                    "—",
+                    FORMAT (
+                        O,
+                        "0.0%",
+                        "en-US"
+                    )
+                ) &
+
+            "</div>
+
+
+            <div class='ringcaption'>
+                of budget
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class='detail'>
+
+        Approved budget " &
+
+        IF (
+            ISBLANK (
+                [Budget EUR]
+            ),
+            "—",
+            "€" &
+            FORMAT (
+                [Budget EUR]
+                    / 1000000,
+                "0.00",
+                "en-US"
+            ) &
+            "m"
+        ) &
+
+    "</div>
+
+</div>
+
+
+
+<!-- =====================================================
+     05 — BENEFITS REALISED
+     ORIGINAL LOGIC: GREEN
+===================================================== -->
+
+<div class='k'>
+
+    <div class='t'>
+        Benefits realised to plan
+    </div>
+
+    <div class='body'>
+
+        <div class='metric'>
+
+            <div class='v'>" &
+
+                IF (
+                    ISBLANK ( R ),
+                    "—",
+                    FORMAT (
+                        R,
+                        "0.0%",
+                        "en-US"
+                    )
+                ) &
+
+            "</div>
+
+            <div class='sub'>
+                Realised ÷ planned to date
+            </div>
+
+        </div>
+
+
+        <div
+            class='rw'
+            role='img'
+            aria-label='" &
+
+                IF (
+                    ISBLANK ( R ),
+                    "—",
+                    FORMAT (
+                        R,
+                        "0.0%",
+                        "en-US"
+                    ) &
+                    " of plan"
+                ) &
+
+            "'>
+
+
+            <svg
+                class='ring'
+                viewBox='0 0 120 120'
+                aria-hidden='true'
+                xmlns='http://www.w3.org/2000/svg'
+            >" &
+
+                CONCATENATEX (
+
+                    GENERATESERIES ( 0, 39 ),
+
+                    VAR N =
+                        [Value]
+
+                    VAR Lit =
+                        NOT ISBLANK ( R )
+                            &&
+                        N <
+                            ROUND (
+                                MAX (
+                                    0,
+                                    MIN ( 1, R )
+                                )
+                                    * 40,
+                                0
+                            )
+
+                    RETURN
+
+                        "
+                        <g
+                            transform='rotate(" &
+                                FORMAT (
+                                    N * 9,
+                                    "0",
+                                    "en-US"
+                                ) &
+                                " 60 60)'
+                        >
+
+                            <rect
+                                class='tick'
+
+                                x='57.7'
+                                y='5'
+
+                                width='4.6'
+                                height='13'
+
+                                rx='1.3'
+
+                                fill='" &
+                                    IF (
+                                        Lit,
+                                        _Green,
+                                        _Track
+                                    ) &
+                                "'
+
+                                style='--delay:" &
+                                    FORMAT (
+                                        N * 0.015,
+                                        "0.000",
+                                        "en-US"
+                                    ) &
+                                "s'
+                            />
+
+                        </g>
+                        ",
+
+                    "",
+
+                    [Value],
+                    ASC
+                ) &
+
+            "</svg>
+
+
+            <div class='ringvalue'>" &
+
+                IF (
+                    ISBLANK ( R ),
+                    "—",
+                    FORMAT (
+                        R,
+                        "0.0%",
+                        "en-US"
+                    )
+                ) &
+
+            "</div>
+
+
+            <div class='ringcaption'>
+                of plan
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class='detail'>" &
+
+        IF (
+            ISBLANK (
+                [Benefit Gap to Plan EUR]
+            ),
+
+            "Plan comparison unavailable",
+
+            "€" &
+            FORMAT (
+                ABS (
+                    [Benefit Gap to Plan EUR]
+                )
+                    / 1000000,
+                "0.00",
+                "en-US"
+            ) &
+            "m " &
+
+            IF (
+                [Benefit Gap to Plan EUR] >= 0,
+                "below",
+                "above"
+            ) &
+
+            " plan to date"
+        ) &
+
+    "</div>
+
+</div>
+
+
+</div>
+
+
+</div>"
+// ======================================================================
+// 09 Delivery Risk\HTML
+// ======================================================================
+
+// [P2 Delivery KPI Cards HTML]
+P2 Delivery KPI Cards HTML =
+VAR P =
+    [Projects As Of]
+
+VAR D =
+    DIVIDE (
+        [Delayed Projects],
+        P
+    )
+
+VAR M =
+    DIVIDE (
+        [P2 Projects with Critical Milestones],
+        P
+    )
+
+VAR A =
+    DIVIDE (
+        [Projects with Overdue Mitigations],
+        P
+    )
+
+VAR C =
+    DIVIDE (
+        [Capacity Available Hours - Observed This Month],
+        [Capacity Planned Hours - Observed This Month]
+    )
+
+VAR K =
+    DIVIDE (
+        [Critical Risks],
+        [Open Risks]
+    )
+
+VAR S =
+    MAX (
+        1.2,
+        COALESCE ( C, 1 )
+    )
+
+
+/* =========================================================
+   DARK MODE COLOUR SYSTEM
+========================================================= */
+
+VAR _Card =
+    "#303235"
+
+VAR _Border =
+    "#4F5053"
+
+VAR _Text =
+    "#F4F6F7"
+
+VAR _SubText =
+    "#AEB4BA"
+
+VAR _Muted =
+    "#92999F"
+
+VAR _Track =
+    "#45484D"
+
+VAR _Green =
+    "#218C83"
+
+VAR _Amber =
+    "#B68125"
+
+VAR _Neutral =
+    "#6E747A"
+
+VAR _Target =
+    "#DDE1E4"
+
+
+RETURN
+
+"
+<style>
+
+*{
+    box-sizing:border-box;
+}
+
+html,
+body{
+    margin:0;
+    padding:0;
+
+    width:100%;
+    height:100%;
+
+    background:transparent;
+}
+
+
+/* =========================================================
+   WRAPPER
+========================================================= */
+
+.strip{
+    width:100%;
+    height:100%;
+
+    padding:3px 4px 0 4px;
+
+    background:transparent;
+
+    font-family:'Segoe UI',Arial,sans-serif;
+
+    color:" & _Text & ";
+
+    font-variant-numeric:tabular-nums;
+}
+
+
+/* =========================================================
+   KPI GRID
+========================================================= */
+
+.row{
+    width:100%;
+
+    display:grid;
+
+    grid-template-columns:
+        repeat(5,minmax(0,1fr));
+
+    gap:14px;
+
+    align-items:stretch;
+}
+
+
+/* =========================================================
+   KPI CARD
+========================================================= */
+
+.k{
+    position:relative;
+
+    min-width:0;
+
+    height:184px;
+
+    display:flex;
+    flex-direction:column;
+
+    padding:14px 15px 12px 15px;
+
+    background:" & _Card & ";
+
+    border:
+        1px solid
+        " & _Border & ";
+
+    border-radius:11px;
+
+    overflow:hidden;
+}
+
+
+/* =========================================================
+   TITLE
+========================================================= */
+
+.t{
+    min-height:20px;
+
+    margin-bottom:6px;
+
+    font-size:15px;
+
+    line-height:20px;
+
+    font-weight:600;
+
+    letter-spacing:-.01em;
+
+    color:" & _Text & ";
+
+    white-space:nowrap;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+}
+
+
+/* =========================================================
+   MAIN KPI VALUE
+========================================================= */
+
+.v{
+    font-size:32px;
+
+    line-height:36px;
+
+    font-weight:600;
+
+    letter-spacing:-.4px;
+
+    color:" & _Text & ";
+
+    font-variant-numeric:tabular-nums;
+
+    white-space:nowrap;
+}
+
+
+/* =========================================================
+   SUPPORTING TEXT
+========================================================= */
+
+.sub{
+    margin-top:3px;
+
+    min-height:34px;
+
+    font-size:13px;
+
+    line-height:17px;
+
+    font-weight:400;
+
+    color:" & _SubText & ";
+}
+
+
+/* =========================================================
+   PROGRESS TRACK
+========================================================= */
+
+.track{
+    position:relative;
+
+    height:6px;
+    min-height:6px;
+
+    margin-top:10px;
+    margin-right:3px;
+
+    overflow:visible;
+
+    background:" & _Track & ";
+
+    border-radius:4px;
+}
+
+
+.fill{
+    height:6px;
+
+    min-width:0;
+
+    border-radius:4px;
+}
+
+
+/* =========================================================
+   TARGET / REFERENCE MARKER
+========================================================= */
+
+.target{
+    position:absolute;
+
+    top:-3px;
+
+    width:2px;
+    height:12px;
+
+    background:" & _Target & ";
+
+    border-radius:2px;
+}
+
+
+/* Make a 0% marker visible rather than clipping it */
+.target-zero{
+    left:0;
+
+    transform:translateX(0);
+}
+
+
+/* =========================================================
+   TRACK LEGEND
+========================================================= */
+
+.legend{
+    display:flex;
+
+    align-items:center;
+    justify-content:space-between;
+
+    gap:8px;
+
+    margin-top:6px;
+
+    font-size:12px;
+
+    line-height:16px;
+
+    font-weight:400;
+
+    color:" & _SubText & ";
+}
+
+
+.legend span{
+    white-space:nowrap;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+}
+
+
+/* =========================================================
+   DETAIL / CONTEXT
+========================================================= */
+
+.detail{
+    height:40px;
+    min-height:40px;
+
+    flex-shrink:0;
+
+    margin-top:auto;
+
+    padding-top:7px;
+
+    border-top:
+        1px solid
+        " & _Border & ";
+
+    font-size:12.5px;
+
+    line-height:17px;
+
+    font-weight:400;
+
+    color:" & _Muted & ";
+
+    overflow:hidden;
+}
+
+
+/* =========================================================
+   RESPONSIVE SAFETY
+========================================================= */
+
+@media(max-width:1000px){
+
+    .row{
+        gap:10px;
+    }
+
+    .k{
+        padding-left:12px;
+        padding-right:12px;
+    }
+
+    .v{
+        font-size:29px;
+    }
+
+    .sub{
+        font-size:12px;
+    }
+
+}
+
+
+/* =========================================================
+   REDUCED MOTION
+========================================================= */
+
+@media(prefers-reduced-motion:reduce){
+
+    *{
+        animation:none !important;
+        transition:none !important;
+    }
+
+}
+
+</style>
+
+
+<div class='strip'>
+
+<div class='row'>
+
+
+<!-- =====================================================
+     01 — DELAYED PROJECTS
+===================================================== -->
+
+<div class='k'>
+
+    <div class='t'>
+        Delayed projects
+    </div>
+
+
+    <div class='v'>" &
+
+        IF (
+            ISBLANK (
+                [Delayed Projects]
+            ),
+            "—",
+            FORMAT (
+                [Delayed Projects],
+                "#,0",
+                "en-US"
+            )
+        ) &
+
+    "</div>
+
+
+    <div class='sub'>" &
+
+        IF (
+            ISBLANK ( P ),
+            "—",
+            FORMAT (
+                P,
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " projects in scope
+
+    </div>
+
+
+    <div class='track'>
+
+        <div
+            class='fill'
+            style='
+                background:" & _Amber & ";
+                width:" &
+
+                    FORMAT (
+                        100 *
+                        MIN (
+                            1,
+                            MAX (
+                                0,
+                                DIVIDE (
+                                    COALESCE ( D, 0 ),
+                                    1
+                                )
+                            )
+                        ),
+                        "0.0",
+                        "en-US"
+                    ) &
+
+                "%;
+            '
+        >
+        </div>
+
+
+        <span
+            class='target target-zero'
+        >
+        </span>
+
+    </div>
+
+
+    <div class='legend'>
+
+        <span>" &
+
+            IF (
+                ISBLANK ( D ),
+                "—",
+                FORMAT (
+                    D,
+                    "0.0%",
+                    "en-US"
+                )
+            ) &
+
+            " delayed
+        </span>
+
+        <span>
+            0% reference
+        </span>
+
+    </div>
+
+
+    <div class='detail'>" &
+
+        IF (
+            ISBLANK (
+                [P2 Delayed Budget EUR]
+            ),
+
+            "No eligible projects",
+
+            "€" &
+            FORMAT (
+                [P2 Delayed Budget EUR]
+                    / 1000000,
+                "0.00",
+                "en-US"
+            ) &
+            "m budget in delayed projects"
+        ) &
+
+    "</div>
+
+</div>
+
+
+
+<!-- =====================================================
+     02 — CRITICAL MILESTONES OVERDUE
+===================================================== -->
+
+<div class='k'>
+
+    <div class='t'>
+        Critical milestones overdue
+    </div>
+
+
+    <div class='v'>" &
+
+        IF (
+            ISBLANK (
+                [Critical Milestones Overdue]
+            ),
+            "—",
+            FORMAT (
+                [Critical Milestones Overdue],
+                "#,0",
+                "en-US"
+            )
+        ) &
+
+    "</div>
+
+
+    <div class='sub'>" &
+
+        IF (
+            ISBLANK (
+                [P2 Projects with Critical Milestones]
+            ),
+            "—",
+            FORMAT (
+                [P2 Projects with Critical Milestones],
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " projects affected
+
+    </div>
+
+
+    <div class='track'>
+
+        <div
+            class='fill'
+            style='
+                background:" & _Amber & ";
+                width:" &
+
+                    FORMAT (
+                        100 *
+                        MIN (
+                            1,
+                            MAX (
+                                0,
+                                DIVIDE (
+                                    COALESCE ( M, 0 ),
+                                    1
+                                )
+                            )
+                        ),
+                        "0.0",
+                        "en-US"
+                    ) &
+
+                "%;
+            '
+        >
+        </div>
+
+
+        <span
+            class='target target-zero'
+        >
+        </span>
+
+    </div>
+
+
+    <div class='legend'>
+
+        <span>" &
+
+            IF (
+                ISBLANK ( M ),
+                "—",
+                FORMAT (
+                    M,
+                    "0.0%",
+                    "en-US"
+                )
+            ) &
+
+            " of projects
+        </span>
+
+        <span>
+            0% reference
+        </span>
+
+    </div>
+
+
+    <div class='detail'>" &
+
+        IF (
+            ISBLANK (
+                [Milestones Overdue - Recorded]
+            ),
+            "—",
+            FORMAT (
+                [Milestones Overdue - Recorded],
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " total overdue milestones
+
+    </div>
+
+</div>
+
+
+
+<!-- =====================================================
+     03 — CAPACITY SHORTFALL
+===================================================== -->
+
+<div class='k'>
+
+    <div class='t'>
+        Capacity shortfall (h)
+    </div>
+
+
+    <div class='v'>" &
+
+        IF (
+            ISBLANK (
+                [Capacity Shortfall Hours - Observed This Month]
+            ),
+            "—",
+            FORMAT (
+                [Capacity Shortfall Hours - Observed This Month],
+                "#,0",
+                "en-US"
+            )
+        ) &
+
+    "</div>
+
+
+    <div class='sub'>" &
+
+        IF (
+            ISBLANK (
+                [P2 Reporting Projects with Shortfall]
+            ),
+            "—",
+            FORMAT (
+                [P2 Reporting Projects with Shortfall],
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " of " &
+
+        IF (
+            ISBLANK (
+                [Delivery Projects Reporting This Month]
+            ),
+            "—",
+            FORMAT (
+                [Delivery Projects Reporting This Month],
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " reporting projects in deficit
+
+    </div>
+
+
+    <div class='track'>
+
+        <div
+            class='fill'
+            style='
+                background:" &
+
+                    IF (
+                        ISBLANK ( C ),
+                        _Neutral,
+                        IF (
+                            C >= 1,
+                            _Green,
+                            _Amber
+                        )
+                    ) &
+
+                ";
+                width:" &
+
+                    FORMAT (
+                        100 *
+                        MIN (
+                            1,
+                            MAX (
+                                0,
+                                DIVIDE (
+                                    COALESCE ( C, 0 ),
+                                    S
+                                )
+                            )
+                        ),
+                        "0.0",
+                        "en-US"
+                    ) &
+
+                "%;
+            '
+        >
+        </div>
+
+
+        <span
+            class='target'
+            style='
+                left:" &
+
+                    FORMAT (
+                        100 *
+                        DIVIDE (
+                            1,
+                            S
+                        ),
+                        "0.0",
+                        "en-US"
+                    ) &
+
+                "%;
+            '
+        >
+        </span>
+
+    </div>
+
+
+    <div class='legend'>
+
+        <span>" &
+
+            IF (
+                ISBLANK ( C ),
+                "—",
+                FORMAT (
+                    C,
+                    "0.0%",
+                    "en-US"
+                )
+            ) &
+
+            " coverage
+        </span>
+
+        <span>
+            Plan: 100%
+        </span>
+
+    </div>
+
+
+    <div class='detail'>
+        Available ÷ planned hours
+    </div>
+
+</div>
+
+
+
+<!-- =====================================================
+     04 — OVERDUE MITIGATION ACTIONS
+===================================================== -->
+
+<div class='k'>
+
+    <div class='t'>
+        Overdue mitigation actions
+    </div>
+
+
+    <div class='v'>" &
+
+        IF (
+            ISBLANK (
+                [Overdue Mitigation Actions]
+            ),
+            "—",
+            FORMAT (
+                [Overdue Mitigation Actions],
+                "#,0",
+                "en-US"
+            )
+        ) &
+
+    "</div>
+
+
+    <div class='sub'>" &
+
+        IF (
+            ISBLANK (
+                [Projects with Overdue Mitigations]
+            ),
+            "—",
+            FORMAT (
+                [Projects with Overdue Mitigations],
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " projects affected
+
+    </div>
+
+
+    <div class='track'>
+
+        <div
+            class='fill'
+            style='
+                background:" & _Amber & ";
+                width:" &
+
+                    FORMAT (
+                        100 *
+                        MIN (
+                            1,
+                            MAX (
+                                0,
+                                DIVIDE (
+                                    COALESCE ( A, 0 ),
+                                    1
+                                )
+                            )
+                        ),
+                        "0.0",
+                        "en-US"
+                    ) &
+
+                "%;
+            '
+        >
+        </div>
+
+
+        <span
+            class='target target-zero'
+        >
+        </span>
+
+    </div>
+
+
+    <div class='legend'>
+
+        <span>" &
+
+            IF (
+                ISBLANK ( A ),
+                "—",
+                FORMAT (
+                    A,
+                    "0.0%",
+                    "en-US"
+                )
+            ) &
+
+            " of projects
+        </span>
+
+        <span>
+            0% reference
+        </span>
+
+    </div>
+
+
+    <div class='detail'>" &
+
+        IF (
+            ISBLANK (
+                [Critical Risks]
+            ),
+            "—",
+            FORMAT (
+                [Critical Risks],
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " critical risks tracked separately
+
+    </div>
+
+</div>
+
+
+
+<!-- =====================================================
+     05 — CRITICAL OPEN RISKS
+===================================================== -->
+
+<div class='k'>
+
+    <div class='t'>
+        Critical open risks
+    </div>
+
+
+    <div class='v'>" &
+
+        IF (
+            ISBLANK (
+                [Critical Risks]
+            ),
+            "—",
+            FORMAT (
+                [Critical Risks],
+                "#,0",
+                "en-US"
+            )
+        ) &
+
+    "</div>
+
+
+    <div class='sub'>" &
+
+        IF (
+            ISBLANK (
+                [Open Risks]
+            ),
+            "—",
+            FORMAT (
+                [Open Risks],
+                "#,0",
+                "en-US"
+            )
+        ) &
+
+        " open risks in scope
+
+    </div>
+
+
+    <div class='track'>
+
+        <div
+            class='fill'
+            style='
+                background:" & _Amber & ";
+                width:" &
+
+                    FORMAT (
+                        100 *
+                        MAX (
+                            0,
+                            MIN (
+                                1,
+                                COALESCE ( K, 0 )
+                            )
+                        ),
+                        "0.0",
+                        "en-US"
+                    ) &
+
+                "%;
+            '
+        >
+        </div>
+
+
+        <span
+            class='target target-zero'
+        >
+        </span>
+
+    </div>
+
+
+    <div class='legend'>
+
+        <span>" &
+
+            IF (
+                ISBLANK ( K ),
+                "—",
+                FORMAT (
+                    K,
+                    "0.0%",
+                    "en-US"
+                )
+            ) &
+
+            " critical
+        </span>
+
+        <span>
+            0% reference
+        </span>
+
+    </div>
+
+
+    <div class='detail'>
+        Critical subset of open risks
+    </div>
+
+</div>
+
+
+</div>
+
+</div>
+"
+// ======================================================================
+// 09 Delivery Risk\Manager Discovery
+// ======================================================================
+
+// [P2 Manager Discovery HTML]
+P2 Manager Discovery HTML =
+VAR M =
+    ADDCOLUMNS (
+        SUMMARIZE (
+            DimProjectManager,
+            DimProjectManager[EmployeeKey],
+            DimProjectManager[EmployeeName],
+            DimProjectManager[Seniority]
+        ),
+        "__P", [Projects As Of],
+        "__H", [Portfolio Health - Project Average],
+        "__Green", [Green Projects],
+        "__Amber", [Amber Projects],
+        "__Red", [Red Projects],
+        "__Active", [Active Projects],
+        "__Done",
+            SUMX (
+                VALUES ( DimProject[ProjectKey] ),
+                IF (
+                    [Project Snapshot Status] = "Completed",
+                    1,
+                    0
+                )
+            ),
+        "__Benefits", [Benefit Realisation %],
+        "__Carried", [Carried Forward Projects],
+        "__Risks", [Critical Risks],
+        "__Actions", [Overdue Mitigation Actions]
+    )
+
+VAR Eligible =
+    FILTER (
+        M,
+        [__P] > 0
+            && NOT ISBLANK ( [__H] )
+    )
+
+VAR Leaders =
+    TOPN (
+        3,
+        Eligible,
+        [__H], DESC,
+        DimProjectManager[EmployeeKey], ASC
+    )
+
+VAR SingleManager =
+    HASONEVALUE (
+        DimProjectManager[EmployeeKey]
+    )
+
+
+/* =========================================================
+   PROJECT SET
+========================================================= */
+
+VAR ProjectSet =
+    FILTER (
+        ADDCOLUMNS (
+            SUMMARIZE (
+                DimProject,
+                DimProject[ProjectKey],
+                DimProject[ProjectID],
+                DimProject[ProjectName]
+            ),
+            "__Eligible", [Projects As Of],
+            "__Health", [Portfolio Health - Project Average],
+            "__Delay", [Forecast Delay Days - Project Average],
+            "__R", [Red Projects],
+            "__A", [Amber Projects],
+            "__G", [Green Projects]
+        ),
+        [__Eligible] > 0
+    )
+
+
+VAR ProjectRows =
+    TOPN (
+        6,
+        ProjectSet,
+        IF (
+            ISBLANK ( [__Health] ),
+            -1,
+            [__Health]
+        ),
+        ASC,
+        DimProject[ProjectKey], ASC
+    )
+
+
+/* =========================================================
+   DARK MODE COLOURS
+========================================================= */
+
+VAR _Panel =
+    "#303235"
+
+VAR _Border =
+    "#4F5053"
+
+VAR _Title =
+    "#B3B3B3"
+
+VAR _Subtitle =
+    "#808080"
+
+VAR _Text =
+    "#E8EAEC"
+
+VAR _Secondary =
+    "#A3A7AB"
+
+VAR _Muted =
+    "#808080"
+
+VAR _Track =
+    "#45484D"
+
+VAR _Green =
+    "#218C83"
+
+VAR _Amber =
+    "#B68125"
+
+VAR _Red =
+    "#D8656F"
+
+VAR _Neutral =
+    "#7D858C"
+
+
+/* =========================================================
+   PROJECT HEALTH CHART
+========================================================= */
+
+VAR ProjectChart =
+    "
+    <section class='project-chart'>
+
+        <div class='chart-title'>
+            Project health within this portfolio
+        </div>
+
+        <div class='chart-hint'>
+            Lowest scores first · bar = health / 100 · colour = reported RAG
+        </div>
+
+        <div class='chart-head'>
+            <span>Project</span>
+            <span>Health / 100</span>
+            <span>Delay</span>
+        </div>
+
+        " &
+
+        CONCATENATEX (
+            ProjectRows,
+
+            VAR NM =
+                SUBSTITUTE (
+                    SUBSTITUTE (
+                        SUBSTITUTE (
+                            DimProject[ProjectName],
+                            "&",
+                            "&amp;"
+                        ),
+                        "<",
+                        "&lt;"
+                    ),
+                    ">",
+                    "&gt;"
+                )
+
+            VAR RG =
+                SWITCH (
+                    TRUE (),
+                    [__R] > 0, "Red",
+                    [__A] > 0, "Amber",
+                    [__G] > 0, "Green",
+                    "Unclassified"
+                )
+
+            VAR CL =
+                SWITCH (
+                    RG,
+                    "Red", _Red,
+                    "Amber", _Amber,
+                    "Green", _Green,
+                    _Neutral
+                )
+
+            RETURN
+
+                "
+                <div class='chart-row'>
+
+                    <div
+                        class='project-label'
+                        title='" & DimProject[ProjectID] & "'
+                    >
+
+                        <span>" &
+                            NM &
+                        "</span>
+
+                        <small style='color:" & CL & ";'>" &
+                            RG &
+                        "</small>
+
+                    </div>
+
+
+                    <div class='health-cell'>
+
+                        <div class='health-track'>
+
+                            <i
+                                style='
+                                    background:" & CL & ";
+                                    width:" &
+                                        FORMAT (
+                                            MAX (
+                                                0,
+                                                MIN (
+                                                    100,
+                                                    COALESCE (
+                                                        [__Health],
+                                                        0
+                                                    )
+                                                )
+                                            ),
+                                            "0.0",
+                                            "en-US"
+                                        ) &
+                                    "%;
+                                '
+                            >
+                            </i>
+
+                        </div>
+
+                        <b>" &
+
+                            IF (
+                                ISBLANK ( [__Health] ),
+                                "N/A",
+                                FORMAT (
+                                    [__Health],
+                                    "0.0",
+                                    "en-US"
+                                )
+                            ) &
+
+                        "</b>
+
+                    </div>
+
+
+                    <div class='delay-cell'>" &
+
+                        IF (
+                            ISBLANK ( [__Delay] ),
+                            "N/A",
+                            FORMAT (
+                                [__Delay],
+                                "0.0",
+                                "en-US"
+                            ) &
+                            " d"
+                        ) &
+
+                    "</div>
+
+                </div>
+                ",
+
+            "",
+
+            IF (
+                ISBLANK ( [__Health] ),
+                -1,
+                [__Health]
+            ),
+
+            ASC
+        ) &
+
+
+        IF (
+            COUNTROWS ( ProjectSet ) > 6,
+
+            "
+            <div class='chart-hint chart-end'>
+                Showing 6 of " &
+                FORMAT (
+                    COUNTROWS ( ProjectSet ),
+                    "0"
+                ) &
+                " projects
+            </div>
+            ",
+
+            ""
+        ) &
+
+    "</section>
+    "
+
+
+RETURN
+
+"
+<style>
+
+*{
+    box-sizing:border-box;
+}
+
+html,
+body{
+    margin:0;
+    padding:0;
+
+    width:100%;
+    height:100%;
+
+    background:transparent;
+}
+
+
+/* =========================================================
+   MAIN CANVAS
+========================================================= */
+
+.mgr{
+    width:100%;
+    min-height:320px;
+
+    padding:14px 18px 12px 18px;
+
+    background:transparent;
+
+    font-family:'Segoe UI',Arial,sans-serif;
+
+    color:" & _Text & ";
+
+    font-variant-numeric:tabular-nums;
+
+    animation:
+        managerReveal
+        .45s
+        ease-out
+        both;
+}
+
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.mgr h3{
+    margin:0 0 6px 0;
+
+    font-size:22px;
+    line-height:28px;
+
+    font-weight:600;
+
+    letter-spacing:-.015em;
+
+    color:" & _Title & ";
+}
+
+
+.hint{
+    font-size:13px;
+    line-height:18px;
+
+    font-weight:400;
+
+    color:" & _Subtitle & ";
+}
+
+
+/* =========================================================
+   PROFILE GRID
+========================================================= */
+
+.profiles{
+    display:grid;
+
+    grid-template-columns:
+        repeat(3,minmax(0,1fr));
+
+    gap:14px;
+
+    margin-top:18px;
+}
+
+
+/* =========================================================
+   MANAGER PROFILE CARD
+========================================================= */
+
+.profile{
+    position:relative;
+
+    min-width:0;
+
+    padding:18px 20px 17px 20px;
+
+    background:" & _Panel & ";
+
+    border:
+        1px solid
+        " & _Border & ";
+
+    border-radius:10px;
+
+    overflow:hidden;
+}
+
+
+.profile:before{
+    content:'';
+
+    position:absolute;
+
+    left:0;
+    right:0;
+    top:0;
+
+    height:3px;
+
+    background:" & _Green & ";
+}
+
+
+/* =========================================================
+   MANAGER NAME
+========================================================= */
+
+.name{
+    padding-right:110px;
+
+    font-size:18px;
+    line-height:23px;
+
+    font-weight:600;
+
+    color:" & _Text & ";
+
+    white-space:nowrap;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+}
+
+
+/* =========================================================
+   ROLE / PROJECT COUNT
+========================================================= */
+
+.role{
+    margin-top:3px;
+
+    padding-right:100px;
+
+    font-size:13px;
+    line-height:18px;
+
+    font-weight:400;
+
+    color:" & _Secondary & ";
+}
+
+
+/* =========================================================
+   HEALTH SCORE
+========================================================= */
+
+.score{
+    float:right;
+
+    margin-left:14px;
+
+    font-size:28px;
+    line-height:30px;
+
+    font-weight:600;
+
+    letter-spacing:-.025em;
+
+    text-align:right;
+
+    color:" & _Green & ";
+}
+
+
+.score small{
+    display:block;
+
+    margin-top:3px;
+
+    font-size:11.5px;
+    line-height:14px;
+
+    font-weight:400;
+
+    letter-spacing:0;
+
+    color:" & _Muted & ";
+}
+
+
+/* =========================================================
+   PROFILE DETAIL
+========================================================= */
+
+.line{
+    margin-top:10px;
+
+    font-size:14px;
+    line-height:23px;
+
+    font-weight:400;
+
+    color:" & _Secondary & ";
+}
+
+
+.line b{
+    font-weight:600;
+
+    color:" & _Text & ";
+}
+
+
+/* =========================================================
+   WATCH / ATTENTION
+========================================================= */
+
+.limit{
+    color:#C7A665;
+}
+
+
+.limit b{
+    color:#D5B36B;
+}
+
+
+/* =========================================================
+   FOOTNOTE
+========================================================= */
+
+.foot{
+    margin-top:12px;
+
+    font-size:12px;
+    line-height:17px;
+
+    font-weight:400;
+
+    color:" & _Muted & ";
+}
+
+
+/* =========================================================
+   SINGLE MANAGER MODE
+========================================================= */
+
+.profiles.single{
+    grid-template-columns:
+        minmax(0,1fr)
+        minmax(0,2fr);
+
+    align-items:start;
+}
+
+
+/* =========================================================
+   PROJECT HEALTH PANEL
+========================================================= */
+
+.project-chart{
+    min-width:0;
+
+    padding:16px 18px 15px 18px;
+
+    background:" & _Panel & ";
+
+    border:
+        1px solid
+        " & _Border & ";
+
+    border-radius:10px;
+}
+
+
+/* =========================================================
+   PROJECT CHART TITLE
+========================================================= */
+
+.chart-title{
+    font-size:17px;
+    line-height:22px;
+
+    font-weight:600;
+
+    color:" & _Text & ";
+}
+
+
+.chart-hint{
+    margin-top:4px;
+
+    font-size:12.5px;
+    line-height:17px;
+
+    font-weight:400;
+
+    color:" & _Subtitle & ";
+}
+
+
+/* =========================================================
+   CHART GRID
+========================================================= */
+
+.chart-head,
+.chart-row{
+    display:grid;
+
+    grid-template-columns:
+        minmax(0,1.25fr)
+        minmax(0,1fr)
+        70px;
+
+    gap:14px;
+
+    align-items:center;
+}
+
+
+/* =========================================================
+   CHART HEADER
+========================================================= */
+
+.chart-head{
+    margin:11px 0 5px 0;
+
+    padding-bottom:6px;
+
+    border-bottom:
+        1px solid
+        " & _Border & ";
+
+    font-size:12px;
+    line-height:16px;
+
+    font-weight:500;
+
+    color:" & _Subtitle & ";
+}
+
+
+.chart-head span:last-child{
+    text-align:right;
+}
+
+
+/* =========================================================
+   CHART ROW
+========================================================= */
+
+.chart-row{
+    min-height:32px;
+
+    padding:3px 0;
+
+    border-bottom:
+        1px solid
+        #3C3E41;
+}
+
+
+.chart-row:last-of-type{
+    border-bottom:none;
+}
+
+
+/* =========================================================
+   PROJECT LABEL
+========================================================= */
+
+.project-label{
+    min-width:0;
+
+    display:flex;
+
+    align-items:center;
+
+    gap:9px;
+
+    font-size:13.5px;
+    line-height:18px;
+
+    color:" & _Secondary & ";
+}
+
+
+.project-label span{
+    display:block;
+
+    flex:1;
+
+    min-width:0;
+
+    white-space:nowrap;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+}
+
+
+.project-label small{
+    display:block;
+
+    flex-shrink:0;
+
+    font-size:11.5px;
+    line-height:15px;
+
+    font-weight:500;
+}
+
+
+/* =========================================================
+   HEALTH BAR
+========================================================= */
+
+.health-cell{
+    display:flex;
+
+    align-items:center;
+
+    gap:9px;
+}
+
+
+.health-track{
+    flex:1;
+
+    height:9px;
+
+    overflow:hidden;
+
+    background:" & _Track & ";
+
+    border-radius:5px;
+}
+
+
+.health-track i{
+    display:block;
+
+    height:9px;
+
+    border-radius:5px;
+}
+
+
+.health-cell b{
+    width:42px;
+
+    flex-shrink:0;
+
+    text-align:right;
+
+    font-size:13px;
+    line-height:17px;
+
+    font-weight:600;
+
+    color:" & _Text & ";
+}
+
+
+/* =========================================================
+   DELAY
+========================================================= */
+
+.delay-cell{
+    text-align:right;
+
+    font-size:13px;
+    line-height:17px;
+
+    font-weight:500;
+
+    color:" & _Secondary & ";
+}
+
+
+.chart-end{
+    margin-top:8px;
+}
+
+
+/* =========================================================
+   EMPTY STATE
+========================================================= */
+
+.profile.empty{
+    min-height:90px;
+
+    display:flex;
+
+    align-items:center;
+
+    font-size:14px;
+    line-height:20px;
+
+    color:" & _Muted & ";
+}
+
+
+/* =========================================================
+   ANIMATION
+========================================================= */
+
+@keyframes managerReveal{
+
+    from{
+        clip-path:
+            inset(0 100% 0 0);
+
+        opacity:.3;
+    }
+
+    to{
+        clip-path:
+            inset(0 0 0 0);
+
+        opacity:1;
+    }
+
+}
+
+
+@media(prefers-reduced-motion:reduce){
+
+    .mgr{
+        animation:none;
+    }
+
+}
+
+
+/* =========================================================
+   RESPONSIVE SAFETY
+========================================================= */
+
+@media(max-width:1000px){
+
+    .profile{
+        padding-left:16px;
+        padding-right:16px;
+    }
+
+    .name{
+        font-size:17px;
+    }
+
+    .score{
+        font-size:26px;
+    }
+
+    .line{
+        font-size:13px;
+        line-height:21px;
+    }
+
+}
+
+</style>
+
+
+<div class='mgr'>
+
+
+    <!-- =====================================================
+         HEADER
+    ====================================================== -->
+
+    <h3>" &
+
+        IF (
+            SingleManager,
+            "Manager discovery | selected profile",
+            "Manager discovery | top observed portfolio health"
+        ) &
+
+    "</h3>
+
+
+    <div class='hint'>
+        Latest eligible snapshots · select a manager to explore an individual portfolio
+    </div>
+
+
+
+    <!-- =====================================================
+         MANAGER PROFILES
+    ====================================================== -->
+
+    <div class='profiles " &
+
+        IF (
+            SingleManager,
+            "single",
+            ""
+        ) &
+
+    "'>" &
+
+
+        IF (
+            COUNTROWS ( Leaders ) = 0,
+
+            "
+            <div class='profile empty'>
+                No eligible manager portfolio in this selection.
+            </div>
+            ",
+
+
+            CONCATENATEX (
+                Leaders,
+
+                VAR NM =
+                    SUBSTITUTE (
+                        SUBSTITUTE (
+                            SUBSTITUTE (
+                                DimProjectManager[EmployeeName],
+                                "&",
+                                "&amp;"
+                            ),
+                            "<",
+                            "&lt;"
+                        ),
+                        ">",
+                        "&gt;"
+                    )
+
+                RETURN
+
+                    "
+                    <div class='profile'>
+
+                        <div class='score'>" &
+
+                            FORMAT (
+                                [__H],
+                                "0.0"
+                            ) &
+
+                            "<small>
+                                average health / 100
+                            </small>
+
+                        </div>
+
+
+                        <div class='name'>" &
+                            NM &
+                        "</div>
+
+
+                        <div class='role'>" &
+
+                            DimProjectManager[Seniority] &
+
+                            " · " &
+
+                            FORMAT (
+                                [__P],
+                                "0"
+                            ) &
+
+                            " projects
+
+                        </div>
+
+
+                        <div class='line'>
+
+                            <b>Status:</b> " &
+
+                            FORMAT (
+                                [__Active],
+                                "0"
+                            ) &
+
+                            " active · " &
+
+                            FORMAT (
+                                [__Done],
+                                "0"
+                            ) &
+
+                            " completed
+
+                            <br/>
+
+                            <b>Results:</b> " &
+
+                            FORMAT (
+                                [__Green],
+                                "0"
+                            ) &
+
+                            " green · " &
+
+                            IF (
+                                ISBLANK (
+                                    [__Benefits]
+                                ),
+
+                                "benefit plan unavailable",
+
+                                FORMAT (
+                                    [__Benefits],
+                                    "0.0%"
+                                ) &
+
+                                " realised / plan"
+                            ) &
+
+                        "</div>
+
+
+                        <div class='line limit'>
+
+                            <b>Watch:</b> " &
+
+                            FORMAT (
+                                [__Risks],
+                                "0"
+                            ) &
+
+                            " critical risks · " &
+
+                            FORMAT (
+                                [__Actions],
+                                "0"
+                            ) &
+
+                            " overdue actions
+
+                            <br/>
+
+                            <b>Evidence:</b> " &
+
+                            FORMAT (
+                                [__Carried],
+                                "0"
+                            ) &
+
+                            " carried snapshots
+
+                        </div>
+
+                    </div>
+                    ",
+
+                "",
+
+                [__H],
+                DESC
+            )
+        ) &
+
+
+        IF (
+            SingleManager,
+            ProjectChart,
+            ""
+        ) &
+
+
+    "</div>
+
+
+
+    <!-- =====================================================
+         DISCLAIMER
+    ====================================================== -->
+
+    
+
+
+</div>
+"
+// ======================================================================
+// 09 Delivery Risk\Table Formatting
+// ======================================================================
+
+// [P2 Readable Capacity SVG]
+P2 Readable Capacity SVG =
+VAR v =
+    [Capacity Coverage %]
+
+VAR w =
+    IF (
+        ISBLANK ( v ),
+        0,
+        MIN (
+            2,
+            MAX ( 0, v )
+        ) * 48
+    )
+
+/* =========================================================
+   DARK MODE CAPACITY COLOUR
+========================================================= */
+
+VAR c =
+    IF (
+        ISBLANK ( v ),
+        "#808080",
+        IF (
+            v < 1,
+            "#B68125",
+            "#218C83"
+        )
+    )
+
+VAR s =
+    "
+    <svg
+        xmlns='http://www.w3.org/2000/svg'
+        width='160'
+        height='26'
+        viewBox='0 0 160 26'
+    >
+
+        <title>
+            Last-reported capacity coverage; available divided by planned hours.
+            Marker 100 percent. Bar capped at 200 percent; number uncapped.
+        </title>
+
+        <!-- BACKGROUND TRACK -->
+        <rect
+            x='3'
+            y='10'
+            width='96'
+            height='8'
+            rx='4'
+            fill='#45484D'
+        />
+
+        <!-- CAPACITY FILL -->
+        <rect
+            x='3'
+            y='10'
+            width='" & FORMAT ( w, "0.0", "en-US" ) & "'
+            height='8'
+            rx='4'
+            fill='" & c & "'
+        />
+
+        <!-- 100% TARGET MARKER -->
+        <path
+            d='M51 6V22'
+            stroke='#DDE1E4'
+            stroke-width='1.5'
+        />
+
+        <!-- VALUE -->
+        <text
+            x='156'
+            y='19'
+            text-anchor='end'
+            font-family='Segoe UI,Arial,sans-serif'
+            font-size='16'
+            font-weight='500'
+            fill='#E8EAEC'
+        >" &
+
+            IF (
+                ISBLANK ( v ),
+                "—",
+                FORMAT (
+                    v,
+                    "0%"
+                )
+            ) &
+
+        "</text>
+
+    </svg>
+    "
+
+RETURN
+    IF (
+        NOT HASONEVALUE ( DimProject[ProjectKey] ),
+        BLANK (),
+        "data:image/svg+xml;utf8,"
+            & SUBSTITUTE (
+                SUBSTITUTE (
+                    SUBSTITUTE (
+                        SUBSTITUTE (
+                            s,
+                            "%",
+                            "%25"
+                        ),
+                        "#",
+                        "%23"
+                    ),
+                    "<",
+                    "%3C"
+                ),
+                ">",
+                "%3E"
+            )
+    )
+
+// [P2 Readable Status SVG]
+P2 Readable Status SVG =
+VAR __s =
+    [Project Snapshot Status]
+
+VAR __label =
+    SWITCH (
+        __s,
+        "Active", "Active",
+        "Completed", "Completed",
+        "Paused", "Paused",
+        "Terminated", "Terminated",
+        "Unknown"
+    )
+
+/* =========================================================
+   DARK MODE BADGE BACKGROUNDS
+========================================================= */
+
+VAR __bg =
+    SWITCH (
+        __s,
+        "Active", "#283846",
+        "Completed", "#283A31",
+        "Paused", "#3B3428",
+        "Terminated", "#3D2D31",
+        "#35373A"
+    )
+
+/* =========================================================
+   DARK MODE STATUS COLOURS
+========================================================= */
+
+VAR __fg =
+    SWITCH (
+        __s,
+        "Active", "#69A9E6",
+        "Completed", "#62B887",
+        "Paused", "#D6A04A",
+        "Terminated", "#E06C75",
+        "#AEB4BA"
+    )
+
+VAR __badgeWidth =
+    SWITCH (
+        __s,
+        "Active", 78,
+        "Completed", 116,
+        "Paused", 86,
+        "Terminated", 120,
+        108
+    )
+
+VAR __svg =
+    "
+    <svg
+        xmlns='http://www.w3.org/2000/svg'
+        width='124'
+        height='26'
+        viewBox='0 0 124 26'
+    >
+
+        <rect
+            x='1'
+            y='2'
+            width='" & FORMAT ( __badgeWidth, "0" ) & "'
+            height='22'
+            rx='11'
+            fill='" & __bg & "'
+        />
+
+        <circle
+            cx='10'
+            cy='13'
+            r='4'
+            fill='" & __fg & "'
+        />
+
+        <text
+            x='19'
+            y='18.5'
+            font-family='Segoe UI,Arial,sans-serif'
+            font-size='16'
+            font-weight='600'
+            fill='" & __fg & "'
+        >" &
+            __label &
+        "</text>
+
+    </svg>
+    "
+
+RETURN
+    IF (
+        NOT ISBLANK ( __s )
+            && LEN ( __s ) > 0,
+        "data:image/svg+xml;utf8,"
+            & SUBSTITUTE (
+                __svg,
+                "#",
+                "%23"
+            )
+    )
+// ======================================================================
+// 11 Value and Decisions\06 HTML and SVG
+// ======================================================================
+
+// [P3 Action Readiness HTML]
+P3 Action Readiness HTML =
+VAR __pool =
+    FILTER (
+        ADDCOLUMNS (
+            VALUES ( DimProject[ProjectKey] ),
+            "__n", [Projects As Of],
+            "__action", [Project Decision Recommendation],
+            "__age", [Decision Snapshot Age Months]
+        ),
+        [__n] > 0
+    )
+
+VAR __limit =
+    [Decision T Max Snapshot Age Months]
+
+VAR __labels =
+    DATATABLE (
+        "Action", STRING,
+        "Seq", INTEGER,
+        {
+            { "Recover", 1 },
+            { "Pause", 2 },
+            { "Terminate candidate", 3 },
+            { "Accelerate", 4 },
+            { "Review", 5 }
+        }
+    )
+
+VAR __counts =
+    ADDCOLUMNS (
+        __labels,
+
+        "__fresh",
+            VAR __a = [Action]
+            RETURN
+                COALESCE (
+                    COUNTROWS (
+                        FILTER (
+                            __pool,
+                            [__action] = __a
+                                && NOT ISBLANK ( [__age] )
+                                && [__age] <= __limit
+                        )
+                    ),
+                    0
+                ),
+
+        "__stale",
+            VAR __a = [Action]
+            RETURN
+                COALESCE (
+                    COUNTROWS (
+                        FILTER (
+                            __pool,
+                            [__action] = __a
+                                && (
+                                    ISBLANK ( [__age] )
+                                    || [__age] > __limit
+                                )
+                        )
+                    ),
+                    0
+                )
+    )
+
+VAR __max =
+    MAXX (
+        __counts,
+        [__fresh] + [__stale]
+    )
+
+VAR __staleTotal =
+    SUMX (
+        __counts,
+        [__stale]
+    )
+
+
+/* =========================================================
+   DARK MODE COLOURS
+========================================================= */
+
+VAR _Title =
+    "#B3B3B3"
+
+VAR _Subtitle =
+    "#808080"
+
+VAR _Text =
+    "#E8EAEC"
+
+VAR _Secondary =
+    "#AEB4BA"
+
+VAR _Muted =
+    "#808080"
+
+VAR _Panel =
+    "#303235"
+
+VAR _Border =
+    "#4F5053"
+
+VAR _Track =
+    "#45484D"
+
+VAR _Fresh =
+    "#35596D"
+
+VAR _Amber =
+    "#B68125"
+
+
+/* =========================================================
+   ACTION ROWS
+========================================================= */
+
+VAR __rows =
+    CONCATENATEX (
+        __counts,
+
+        VAR __label =
+            IF (
+                [Action] = "Terminate candidate",
+                "Exit review",
+                [Action]
+            )
+
+        VAR __fresh =
+            [__fresh]
+
+        VAR __stale =
+            [__stale]
+
+        VAR __freshWidth =
+            DIVIDE (
+                __fresh,
+                __max,
+                0
+            )
+
+        VAR __staleWidth =
+            DIVIDE (
+                __stale,
+                __max,
+                0
+            )
+
+        RETURN
+
+            "
+            <div class='aq-row'>
+
+                <div class='aq-label'>" &
+                    __label &
+                "</div>
+
+                <div class='aq-track'>
+
+                    <span
+                        class='aq-fresh'
+                        style='width:" &
+                            FORMAT (
+                                __freshWidth * 100,
+                                "0.00",
+                                "en-US"
+                            ) &
+                        "%'
+                    >" &
+
+                        IF (
+                            __freshWidth >= 0.08,
+                            FORMAT ( __fresh, "0" ),
+                            ""
+                        ) &
+
+                    "</span>
+
+                    <span
+                        class='aq-stale'
+                        style='width:" &
+                            FORMAT (
+                                __staleWidth * 100,
+                                "0.00",
+                                "en-US"
+                            ) &
+                        "%'
+                    >" &
+
+                        IF (
+                            __staleWidth >= 0.08,
+                            FORMAT ( __stale, "0" ),
+                            ""
+                        ) &
+
+                    "</span>
+
+                </div>
+
+                <strong>" &
+                    FORMAT (
+                        __fresh + __stale,
+                        "0"
+                    ) &
+                "</strong>
+
+            </div>
+            ",
+
+        "",
+
+        [Seq],
+        ASC
+    )
+
+
+RETURN
+
+"
+<style>
+
+*{
+    box-sizing:border-box;
+}
+
+html,
+body{
+    margin:0;
+    padding:0;
+
+    width:100%;
+    height:100%;
+
+    background:transparent;
+}
+
+
+/* =========================================================
+   MAIN CANVAS
+========================================================= */
+
+.aq{
+    width:100%;
+    height:100%;
+
+    padding:14px 16px;
+
+    background:transparent;
+
+    font-family:'Segoe UI',Arial,sans-serif;
+
+    font-size:12px;
+
+    color:" & _Text & ";
+
+    font-variant-numeric:tabular-nums;
+}
+
+
+/* =========================================================
+   TITLE
+========================================================= */
+
+.aq h3{
+    margin:0 0 4px 0;
+
+    font-size:19px;
+    line-height:24px;
+
+    font-weight:600;
+
+    letter-spacing:-.015em;
+
+    color:" & _Title & ";
+}
+
+
+/* =========================================================
+   SUBTITLE
+========================================================= */
+
+.aq-sub{
+    margin:0 0 11px 0;
+
+    font-size:12px;
+    line-height:1.4;
+
+    font-weight:400;
+
+    color:" & _Subtitle & ";
+}
+
+
+/* =========================================================
+   SUMMARY CALLOUT
+========================================================= */
+
+.aq-callout{
+    margin-bottom:12px;
+
+    padding:10px 12px;
+
+    background:" & _Panel & ";
+
+    border:
+        1px solid
+        " & _Border & ";
+
+    border-left:
+        3px solid
+        " & _Amber & ";
+
+    border-radius:7px;
+
+    font-size:12.5px;
+    line-height:1.5;
+
+    color:" & _Secondary & ";
+}
+
+
+.aq-callout b{
+    font-weight:600;
+
+    color:" & _Text & ";
+}
+
+
+/* =========================================================
+   ACTION ROW
+========================================================= */
+
+.aq-row{
+    display:grid;
+
+    grid-template-columns:
+        86px
+        minmax(0,1fr)
+        28px;
+
+    gap:9px;
+
+    align-items:center;
+
+    margin:10px 0;
+}
+
+
+/* =========================================================
+   ACTION LABEL
+========================================================= */
+
+.aq-label{
+    font-size:12px;
+    line-height:16px;
+
+    font-weight:500;
+
+    color:" & _Secondary & ";
+
+    white-space:nowrap;
+}
+
+
+/* =========================================================
+   BAR TRACK
+========================================================= */
+
+.aq-track{
+    display:flex;
+
+    width:100%;
+    height:23px;
+
+    overflow:hidden;
+
+    background:" & _Track & ";
+
+    border-radius:3px;
+}
+
+
+.aq-track span{
+    display:block;
+
+    min-width:0;
+
+    height:23px;
+
+    overflow:hidden;
+
+    text-align:center;
+
+    font-size:10px;
+    line-height:23px;
+
+    font-weight:600;
+
+    color:#FFFFFF;
+}
+
+
+/* =========================================================
+   WITHIN AGE LIMIT
+========================================================= */
+
+.aq-fresh{
+    background:" & _Fresh & ";
+}
+
+
+/* =========================================================
+   REFRESH / MISSING EVIDENCE
+========================================================= */
+
+.aq-stale{
+    background:" & _Amber & ";
+}
+
+
+/* =========================================================
+   ROW TOTAL
+========================================================= */
+
+.aq-row strong{
+    font-size:13px;
+    line-height:17px;
+
+    font-weight:600;
+
+    text-align:right;
+
+    color:" & _Text & ";
+}
+
+
+/* =========================================================
+   LEGEND
+========================================================= */
+
+.aq-legend{
+    display:flex;
+
+    align-items:center;
+
+    gap:16px;
+
+    margin:12px 0 10px 0;
+
+    font-size:10.5px;
+    line-height:15px;
+
+    color:" & _Muted & ";
+}
+
+
+.aq-legend span{
+    display:flex;
+
+    align-items:center;
+}
+
+
+.aq-legend i{
+    display:inline-block;
+
+    width:9px;
+    height:9px;
+
+    margin-right:5px;
+
+    border-radius:2px;
+}
+
+
+/* =========================================================
+   FOOTNOTE
+========================================================= */
+
+.aq-foot{
+    padding-top:9px;
+
+    border-top:
+        1px solid
+        " & _Border & ";
+
+    font-size:11px;
+    line-height:1.45;
+
+    font-weight:400;
+
+    color:" & _Muted & ";
+}
+
+
+/* =========================================================
+   INTERACTION HINT
+========================================================= */
+
+.aq-hint{
+    margin-top:8px;
+
+    font-size:11px;
+    line-height:15px;
+
+    font-weight:400;
+
+    color:" & _Secondary & ";
+}
+
+
+/* =========================================================
+   RESPONSIVE SAFETY
+========================================================= */
+
+@media(max-width:500px){
+
+    .aq{
+        padding-left:10px;
+        padding-right:10px;
+    }
+
+    .aq-row{
+        grid-template-columns:
+            76px
+            minmax(0,1fr)
+            25px;
+
+        gap:7px;
+    }
+
+    .aq-label{
+        font-size:11px;
+    }
+
+}
+
+</style>
+
+
+<div class='aq'>
+
+
+    <!-- =====================================================
+         HEADER
+    ====================================================== -->
+
+    <h3>
+        Leadership action queue
+    </h3>
+
+    <p class='aq-sub'>
+        Projects by suggested action · bar length = project count
+    </p>
+
+
+
+    <!-- =====================================================
+         SUMMARY
+    ====================================================== -->
+
+    <div class='aq-callout'>" &
+
+        IF (
+            COUNTROWS ( __pool ) = 0,
+
+            "No projects in the current selection.",
+
+            "<b>" &
+                FORMAT (
+                    __staleTotal,
+                    "0"
+                ) &
+                " of " &
+                FORMAT (
+                    COUNTROWS ( __pool ),
+                    "0"
+                ) &
+                " projects need evidence refresh.</b> " &
+
+                FORMAT (
+                    COALESCE (
+                        [Projects Requiring Intervention],
+                        0
+                    ),
+                    "0"
+                ) &
+
+                " are flagged for recovery, pause or exit review."
+        ) &
+
+    "</div>
+
+
+
+    <!-- =====================================================
+         ACTION QUEUE
+    ====================================================== -->
+
+    " & __rows & "
+
+
+
+    <!-- =====================================================
+         LEGEND
+    ====================================================== -->
+
+    <div class='aq-legend'>
+
+        <span>
+
+            <i style='background:" & _Fresh & "'>
+            </i>
+
+            Within age limit
+
+        </span>
+
+
+        <span>
+
+            <i style='background:" & _Amber & "'>
+            </i>
+
+            Refresh / missing evidence
+
+        </span>
+
+    </div>
+
+
+
+    <!-- =====================================================
+         GOVERNANCE FOOTNOTE
+    ====================================================== -->
+
+    
+
+
+
+    <!-- =====================================================
+         INTERACTION HINT
+    ====================================================== -->
+
+    <div class='aq-hint'>
+        Select a Project ID to open its decision desk. Clear selection to return.
+    </div>
+
+
+</div>
+"
+
+// [P3 Selected Project Detail HTML]
+P3 Selected Project Detail HTML =
+VAR __name =
+    SUBSTITUTE (
+        SUBSTITUTE (
+            SUBSTITUTE (
+                SELECTEDVALUE (
+                    DimProject[ProjectName],
+                    "Project"
+                ),
+                "&",
+                "&amp;"
+            ),
+            "<",
+            "&lt;"
+        ),
+        ">",
+        "&gt;"
+    )
+
+VAR __manager =
+    SUBSTITUTE (
+        SUBSTITUTE (
+            SUBSTITUTE (
+                [Selected Project Manager],
+                "&",
+                "&amp;"
+            ),
+            "<",
+            "&lt;"
+        ),
+        ">",
+        "&gt;"
+    )
+
+VAR __sponsor =
+    SUBSTITUTE (
+        SUBSTITUTE (
+            SUBSTITUTE (
+                [Selected Project Sponsor],
+                "&",
+                "&amp;"
+            ),
+            "<",
+            "&lt;"
+        ),
+        ">",
+        "&gt;"
+    )
+
+VAR __reason =
+    SUBSTITUTE (
+        SUBSTITUTE (
+            SUBSTITUTE (
+                [Project Decision Reason],
+                "&",
+                "&amp;"
+            ),
+            "<",
+            "&lt;"
+        ),
+        ">",
+        "&gt;"
+    )
+
+VAR __action =
+    [Project Decision Recommendation]
+
+VAR __next =
+    SWITCH (
+        TRUE (),
+
+        LEN ( [Decision Missing Evidence] ) > 0,
+            "Complete the missing rule inputs before recommending an action.",
+
+        NOT (
+            [Project Snapshot Status]
+                IN { "Active", "Paused" }
+        ),
+            "Ask the sponsor to verify post-delivery benefits and close-out obligations.",
+
+        [Decision Snapshot Age Months]
+            > [Decision T Max Snapshot Age Months],
+            "Obtain a current snapshot, then reassess the business case and delivery constraints.",
+
+        __action = "Pause",
+            "Review resource feasibility, risk mitigations and restart conditions with the sponsor.",
+
+        __action = "Recover",
+            "Agree a recovery plan covering the triggered constraints; assign owners and a review date.",
+
+        __action = "Accelerate",
+            "Validate marginal benefits and resource availability before committing additional funding.",
+
+        __action = "Terminate candidate",
+            "Review obligations, exit costs and alternatives; seek formal governance approval.",
+
+        "Validate benefit assumptions and agree the next review with the sponsor."
+    )
+
+
+/* =========================================================
+   DARK MODE COLOURS
+========================================================= */
+
+VAR _Panel =
+    "#303235"
+
+VAR _Border =
+    "#4F5053"
+
+VAR _Title =
+    "#B3B3B3"
+
+VAR _Subtitle =
+    "#808080"
+
+VAR _Text =
+    "#E8EAEC"
+
+VAR _Secondary =
+    "#AEB4BA"
+
+VAR _Muted =
+    "#808080"
+
+VAR _Amber =
+    "#B68125"
+
+VAR _AmberSoft =
+    "#3B3428"
+
+VAR _Green =
+    "#218C83"
+
+
+RETURN
+
+IF (
+    HASONEVALUE ( DimProject[ProjectKey] )
+        && [Projects As Of] = 1,
+
+    "
+    <style>
+
+    *{
+        box-sizing:border-box;
+    }
+
+    html,
+    body{
+        margin:0;
+        padding:0;
+
+        width:100%;
+        height:100%;
+
+        background:transparent;
+    }
+
+
+    /* =====================================================
+       MAIN CANVAS
+    ====================================================== */
+
+    .desk{
+        width:100%;
+
+        min-height:0;
+        max-height:410px;
+
+        overflow:auto;
+
+        background:transparent;
+
+        font-family:'Segoe UI',Arial,sans-serif;
+
+        font-size:14px;
+
+        color:" & _Text & ";
+
+        font-variant-numeric:tabular-nums;
+    }
+
+
+    /* =====================================================
+       STICKY HEADER
+    ====================================================== */
+
+    .dh{
+        position:sticky;
+
+        top:0;
+        z-index:2;
+
+        padding:13px 16px 12px 16px;
+
+        background:" & _Panel & ";
+
+        border:
+            1px solid
+            " & _Border & ";
+
+        border-radius:10px;
+
+        font-size:19px;
+        line-height:24px;
+
+        font-weight:600;
+
+        letter-spacing:-.015em;
+
+        color:" & _Title & ";
+    }
+
+
+    .dh small{
+        display:block;
+
+        margin-top:4px;
+
+        font-size:12.5px;
+        line-height:17px;
+
+        font-weight:400;
+
+        letter-spacing:0;
+
+        color:" & _Subtitle & ";
+    }
+
+
+    /* =====================================================
+       BODY
+    ====================================================== */
+
+    .body{
+        padding:8px 2px 2px 2px;
+    }
+
+
+    /* =====================================================
+       STANDARD SECTION
+    ====================================================== */
+
+    .section{
+        padding:11px 14px;
+
+        margin-top:8px;
+
+        background:" & _Panel & ";
+
+        border:
+            1px solid
+            " & _Border & ";
+
+        border-radius:9px;
+
+        font-size:13.5px;
+
+        line-height:1.5;
+
+        color:" & _Secondary & ";
+    }
+
+
+    .section b{
+        font-weight:600;
+
+        color:" & _Text & ";
+    }
+
+
+    /* =====================================================
+       EYEBROW
+    ====================================================== */
+
+    .eyebrow{
+        margin-bottom:6px;
+
+        font-size:11.5px;
+        line-height:16px;
+
+        font-weight:600;
+
+        text-transform:uppercase;
+
+        letter-spacing:.55px;
+
+        color:" & _Muted & ";
+    }
+
+
+    /* =====================================================
+       METRIC
+    ====================================================== */
+
+    .metric{
+        font-size:23px;
+
+        line-height:28px;
+
+        font-weight:600;
+
+        color:" & _Text & ";
+    }
+
+
+    /* =====================================================
+       TWO-COLUMN SUMMARY
+    ====================================================== */
+
+    .pair{
+        display:grid;
+
+        grid-template-columns:
+            minmax(0,1fr)
+            minmax(0,1fr);
+
+        gap:0;
+
+        padding:0;
+
+        overflow:hidden;
+    }
+
+
+    .pair > div{
+        padding:13px 15px;
+
+        font-size:13.5px;
+
+        line-height:1.6;
+
+        color:" & _Secondary & ";
+    }
+
+
+    .pair > div:first-child{
+        border-right:
+            1px solid
+            " & _Border & ";
+    }
+
+
+    .pair b{
+        display:inline-block;
+
+        margin-bottom:2px;
+
+        font-size:14px;
+
+        font-weight:600;
+
+        color:" & _Text & ";
+    }
+
+
+    /* =====================================================
+       PROPOSED ACTION
+    ====================================================== */
+
+    .action{
+        position:relative;
+
+        margin-top:8px;
+
+        padding:12px 14px 12px 16px;
+
+        background:" & _AmberSoft & ";
+
+        border:
+            1px solid
+            #59492E;
+
+        border-left:
+            3px solid
+            " & _Amber & ";
+
+        border-radius:8px;
+
+        font-size:13.5px;
+
+        line-height:1.5;
+
+        color:#D5C8A9;
+    }
+
+
+    .action b{
+        display:block;
+
+        margin-bottom:3px;
+
+        font-size:13.5px;
+
+        font-weight:600;
+
+        color:#E7D3A2;
+    }
+
+
+    /* =====================================================
+       NOTE / DISCLAIMER
+    ====================================================== */
+
+    .note{
+        margin-top:8px;
+
+        padding:8px 4px 2px 4px;
+
+        font-size:11.5px;
+
+        line-height:1.45;
+
+        font-weight:400;
+
+        color:" & _Muted & ";
+    }
+
+
+    /* =====================================================
+       SCROLLBAR
+    ====================================================== */
+
+    .desk::-webkit-scrollbar{
+        width:7px;
+    }
+
+    .desk::-webkit-scrollbar-track{
+        background:transparent;
+    }
+
+    .desk::-webkit-scrollbar-thumb{
+        background:#4F5053;
+
+        border-radius:6px;
+    }
+
+    .desk::-webkit-scrollbar-thumb:hover{
+        background:#5C5D60;
+    }
+
+
+    /* =====================================================
+       RESPONSIVE SAFETY
+    ====================================================== */
+
+    @media(max-width:700px){
+
+        .pair{
+            grid-template-columns:1fr;
+        }
+
+        .pair > div:first-child{
+            border-right:none;
+
+            border-bottom:
+                1px solid
+                " & _Border & ";
+        }
+
+    }
+
+    </style>
+
+
+    <div class='desk'>
+
+
+        <!-- ===============================================
+             HEADER
+        ================================================ -->
+
+        <div class='dh'>
+
+            Leadership decision desk
+
+            <small>" &
+                __name &
+                " · " &
+                __action &
+            "</small>
+
+        </div>
+
+
+        <div class='body'>
+
+
+            <!-- ===========================================
+                 WHY THIS PROJECT
+            ============================================ -->
+
+            <div class='section'>
+
+                <div class='eyebrow'>
+                    Why this project
+                </div>
+
+                " & __reason & "
+
+            </div>
+
+
+
+            <!-- ===========================================
+                 DECISION METRICS
+            ============================================ -->
+
+            <div class='section pair'>
+
+
+                <div>
+
+                    <b>
+                        Alignment " &
+                        FORMAT (
+                            [Decision Strategic Alignment],
+                            "0"
+                        ) &
+                        " / 100
+                    </b>
+
+                    <br>
+
+                    Gross benefit / budget " &
+                    FORMAT (
+                        [Gross Forecast Benefit to Budget Ratio],
+                        "0.00"
+                    ) &
+                    "×
+
+                    <br>
+
+                    Health " &
+                    FORMAT (
+                        [Portfolio Health - Project Average],
+                        "0.0"
+                    ) &
+                    " / 100
+
+                </div>
+
+
+                <div>
+
+                    <b>
+                        Capacity " &
+                        FORMAT (
+                            [Capacity Coverage %],
+                            "0.0%"
+                        ) &
+                    "</b>
+
+                    <br>
+
+                    " &
+                    FORMAT (
+                        [Critical Risks],
+                        "0"
+                    ) &
+                    " critical risks
+
+                    <br>
+
+                    Risk exposure " &
+                    FORMAT (
+                        [Risk Exposure Score - Project Average],
+                        "0"
+                    ) &
+
+                    "<br>
+
+                    " &
+                    FORMAT (
+                        [Critical Milestones Overdue],
+                        "0"
+                    ) &
+                    " critical milestones overdue
+
+                </div>
+
+
+            </div>
+
+
+
+            <!-- ===========================================
+                 PROPOSED NEXT STEP
+            ============================================ -->
+
+            <div class='action'>
+
+                <b>
+                    Proposed next step
+                </b>
+
+                " & __next & "
+
+            </div>
+
+
+
+            <!-- ===========================================
+                 OWNERSHIP / EVIDENCE
+            ============================================ -->
+
+            <div class='section'>
+
+                <b>Manager:</b>
+                " & __manager & "
+
+                <br>
+
+                <b>Sponsor:</b>
+                " & __sponsor & "
+
+                <br>
+
+                <b>Evidence:</b>
+                " &
+                FORMAT (
+                    [Delivery Snapshot Month],
+                    "dd mmm yyyy"
+                ) &
+                " · " &
+                [P3 Evidence Age Label] &
+                " · " &
+                [Project Snapshot Status] & "
+
+            </div>
+
+
+
+            <!-- ===========================================
+                 DISCLAIMER
+            ============================================ -->
+
+            
+
+
+        </div>
+
+    </div>
+    ",
+
+    [P3 Action Readiness HTML]
+)
+
+// [P3 Value KPI Cards HTML]
+P3 Value KPI Cards HTML =
+VAR F =
+    [Forecast Benefit EUR]
+
+VAR B =
+    [Baseline Benefit EUR]
+
+VAR V =
+    [Gross Forecast Benefit to Budget Ratio]
+
+VAR G =
+    [Benefit Gap to Plan EUR]
+
+VAR R =
+    [Benefit Realisation %]
+
+VAR P =
+    [Projects As Of]
+
+VAR I =
+    [Projects Requiring Intervention]
+
+VAR S =
+    [Decision Stale Projects]
+
+VAR L =
+    [Decision T Max Snapshot Age Months]
+
+VAR Revision =
+    IF (
+        NOT ISBLANK ( F )
+            && NOT ISBLANK ( B ),
+        F - B
+    )
+
+
+/* =========================================================
+   DARK MODE COLOURS
+========================================================= */
+
+VAR _Card =
+    "#303235"
+
+VAR _Border =
+    "#4F5053"
+
+VAR _Text =
+    "#F4F6F7"
+
+VAR _Secondary =
+    "#AEB4BA"
+
+VAR _Muted =
+    "#92999F"
+
+
+RETURN
+
+"
+<style>
+
+*{
+    box-sizing:border-box;
+}
+
+html,
+body{
+    margin:0;
+    padding:0;
+
+    width:100%;
+    height:100%;
+
+    background:transparent;
+}
+
+
+/* =========================================================
+   KPI GRID
+========================================================= */
+
+.p3c{
+    width:100%;
+    height:100%;
+
+    display:grid;
+
+    grid-template-columns:
+        repeat(5,minmax(0,1fr));
+
+    gap:14px;
+
+    padding:3px 4px 0 4px;
+
+    background:transparent;
+
+    font-family:'Segoe UI',Arial,sans-serif;
+
+    color:" & _Text & ";
+
+    font-variant-numeric:tabular-nums;
+}
+
+
+/* =========================================================
+   KPI CARD
+========================================================= */
+
+.p3c article{
+    position:relative;
+
+    min-width:0;
+
+    height:184px;
+
+    display:flex;
+    flex-direction:column;
+
+    padding:14px 15px 12px 15px;
+
+    background:" & _Card & ";
+
+    border:
+        1px solid
+        " & _Border & ";
+
+    border-radius:11px;
+
+    overflow:hidden;
+}
+
+
+/* =========================================================
+   TITLE
+========================================================= */
+
+.p3c h3{
+    min-height:20px;
+
+    margin:0;
+
+    font-size:15px;
+
+    line-height:20px;
+
+    font-weight:600;
+
+    letter-spacing:-.01em;
+
+    color:" & _Text & ";
+
+    white-space:nowrap;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+}
+
+
+/* =========================================================
+   KPI VALUE
+========================================================= */
+
+.p3c .v{
+    margin-top:10px;
+
+    font-size:32px;
+
+    line-height:38px;
+
+    font-weight:600;
+
+    letter-spacing:-.4px;
+
+    color:" & _Text & ";
+
+    font-variant-numeric:tabular-nums;
+
+    white-space:nowrap;
+}
+
+
+/* =========================================================
+   SUPPORTING TEXT
+========================================================= */
+
+.p3c .sub{
+    margin-top:3px;
+
+    font-size:13px;
+
+    line-height:18px;
+
+    font-weight:400;
+
+    color:" & _Secondary & ";
+}
+
+
+/* =========================================================
+   DETAIL / FOOTER
+========================================================= */
+
+.p3c .detail{
+    min-height:43px;
+
+    margin-top:auto;
+
+    padding-top:8px;
+
+    border-top:
+        1px solid
+        " & _Border & ";
+
+    font-size:12.5px;
+
+    line-height:17px;
+
+    font-weight:400;
+
+    color:" & _Muted & ";
+
+    overflow:hidden;
+}
+
+
+/* =========================================================
+   RESPONSIVE SAFETY
+========================================================= */
+
+@media(max-width:1000px){
+
+    .p3c{
+        gap:10px;
+    }
+
+    .p3c article{
+        padding-left:12px;
+        padding-right:12px;
+    }
+
+    .p3c .v{
+        font-size:29px;
+    }
+
+    .p3c .sub{
+        font-size:12px;
+    }
+
+}
+
+
+/* =========================================================
+   REDUCED MOTION
+========================================================= */
+
+@media(prefers-reduced-motion:reduce){
+
+    *{
+        animation:none !important;
+        transition:none !important;
+    }
+
+}
+
+</style>
+
+
+<div class='p3c'>
+
+
+<!-- =====================================================
+     01 — FORECAST LIFETIME BENEFIT
+===================================================== -->
+
+<article>
+
+    <h3>
+        Forecast lifetime benefit
+    </h3>
+
+
+    <div class='v'>" &
+
+        IF (
+            ISBLANK ( F ),
+
+            "—",
+
+            "€" &
+            FORMAT (
+                F / 1000000,
+                "0.00",
+                "en-US"
+            ) &
+            "m"
+        ) &
+
+    "</div>
+
+
+    <div class='sub'>
+        Undiscounted expected benefits
+    </div>
+
+
+    <div class='detail'>" &
+
+        IF (
+            ISBLANK ( Revision ),
+
+            "Baseline comparison unavailable",
+
+            "€" &
+            FORMAT (
+                ABS ( Revision ) / 1000000,
+                "0.00",
+                "en-US"
+            ) &
+            "m " &
+
+            IF (
+                Revision < 0,
+                "below",
+                IF (
+                    Revision > 0,
+                    "above",
+                    "change from"
+                )
+            ) &
+
+            " baseline"
+        ) &
+
+    "</div>
+
+</article>
+
+
+
+<!-- =====================================================
+     02 — FORECAST BENEFIT / BUDGET
+===================================================== -->
+
+<article>
+
+    <h3>
+        Forecast benefit / budget
+    </h3>
+
+
+    <div class='v'>" &
+
+        IF (
+            ISBLANK ( V ),
+
+            "—",
+
+            FORMAT (
+                V,
+                "0.00",
+                "en-US"
+            ) &
+            "×"
+        ) &
+
+    "</div>
+
+
+    <div class='sub'>
+        Expected benefit per €1 budgeted
+    </div>
+
+
+    <div class='detail'>
+        Lifetime benefit comparison
+        <br>
+        Before costs · not ROI
+    </div>
+
+</article>
+
+
+
+<!-- =====================================================
+     03 — BENEFIT GAP TO PLAN
+===================================================== -->
+
+<article>
+
+    <h3>" &
+
+        IF (
+            NOT ISBLANK ( G )
+                && G < 0,
+
+            "Benefits ahead of plan",
+
+            "Benefit gap to plan"
+        ) &
+
+    "</h3>
+
+
+    <div class='v'>" &
+
+        IF (
+            ISBLANK ( G ),
+
+            "—",
+
+            "€" &
+            FORMAT (
+                ABS ( G ) / 1000000,
+                "0.00",
+                "en-US"
+            ) &
+            "m"
+        ) &
+
+    "</div>
+
+
+    <div class='sub'>" &
+
+        IF (
+            ISBLANK ( R ),
+
+            "Plan attainment unavailable",
+
+            FORMAT (
+                R,
+                "0.0%",
+                "en-US"
+            ) &
+
+            " of planned benefit realised"
+        ) &
+
+    "</div>
+
+
+    <div class='detail'>
+        Compared with plan to date
+        <br>
+        Weighted by planned benefit
+    </div>
+
+</article>
+
+
+
+<!-- =====================================================
+     04 — INTERVENTION CANDIDATES
+===================================================== -->
+
+<article>
+
+    <h3>
+        Intervention candidates
+    </h3>
+
+
+    <div class='v'>" &
+
+        IF (
+            ISBLANK ( I ),
+
+            "—",
+
+            FORMAT (
+                I,
+                "0",
+                "en-US"
+            )
+        ) &
+
+    "</div>
+
+
+    <div class='sub'>
+        Projects for leadership review
+    </div>
+
+
+    <div class='detail'>" &
+
+        IF (
+            ISBLANK (
+                [Decision Recover Projects]
+            ),
+            "—",
+            FORMAT (
+                [Decision Recover Projects],
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " recover · " &
+
+        IF (
+            ISBLANK (
+                [Decision Pause Projects]
+            ),
+            "—",
+            FORMAT (
+                [Decision Pause Projects],
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " pause · " &
+
+        IF (
+            ISBLANK (
+                [Decision Terminate candidate Projects]
+            ),
+            "—",
+            FORMAT (
+                [Decision Terminate candidate Projects],
+                "0",
+                "en-US"
+            )
+        ) &
+
+        " exit review
+
+    </div>
+
+</article>
+
+
+
+<!-- =====================================================
+     05 — SNAPSHOTS NEEDING REFRESH
+===================================================== -->
+
+<article>
+
+    <h3>
+        Snapshots needing refresh
+    </h3>
+
+
+    <div class='v'>" &
+
+        IF (
+            ISBLANK ( S ),
+
+            "—",
+
+            FORMAT (
+                S,
+                "0",
+                "en-US"
+            )
+        ) &
+
+    "</div>
+
+
+    <div class='sub'>
+        Refresh evidence before deciding
+    </div>
+
+
+    <div class='detail'>" &
+
+        IF (
+            ISBLANK ( P )
+                || ISBLANK ( S ),
+
+            "Scope unavailable",
+
+            FORMAT (
+                P - S,
+                "0",
+                "en-US"
+            ) &
+
+            " within age limit"
+        ) &
+
+        " · " &
+
+        IF (
+            ISBLANK ( L ),
+
+            "limit unavailable",
+
+            FORMAT (
+                L,
+                "0",
+                "en-US"
+            ) &
+
+            " mo limit"
+        ) &
+
+    "</div>
+
+</article>
+
+
+</div>
+"
+// ======================================================================
+// 11 Value and Decisions\07 Decision Review
+// ======================================================================
+
+// [P3 Review Action SVG]
+P3 Review Action SVG =
+VAR A =
+    [Project Decision Recommendation]
+
+/* =========================================================
+   DARK MODE BADGE BACKGROUND
+========================================================= */
+
+VAR BG =
+    SWITCH (
+        A,
+        "Accelerate", "#253B35",
+        "Recover", "#293840",
+        "Pause", "#3B3428",
+        "Terminate candidate", "#3D2D31",
+        "Review", "#35373A",
+        "#35373A"
+    )
+
+/* =========================================================
+   DARK MODE BADGE TEXT
+========================================================= */
+
+VAR FG =
+    SWITCH (
+        A,
+        "Accelerate", "#5CB8A8",
+        "Recover", "#78A9C2",
+        "Pause", "#D6A04A",
+        "Terminate candidate", "#E06C75",
+        "Review", "#B3B3B3",
+        "#B3B3B3"
+    )
+
+VAR SVG =
+    "
+    <svg
+        xmlns='http://www.w3.org/2000/svg'
+        width='130'
+        height='26'
+        viewBox='0 0 130 26'
+    >
+
+        <rect
+            x='0.5'
+            y='0.5'
+            width='129'
+            height='25'
+            rx='5'
+            fill='" & BG & "'
+            stroke='" & FG & "'
+            stroke-opacity='0.35'
+        />
+
+        <text
+            x='9'
+            y='17.5'
+            font-family='Segoe UI,Arial,sans-serif'
+            font-size='12'
+            font-weight='600'
+            fill='" & FG & "'
+        >" &
+            A &
+        "</text>
+
+    </svg>
+    "
+
+RETURN
+    IF (
+        NOT ISBLANK ( A ),
+        "data:image/svg+xml;utf8,"
+            & SUBSTITUTE (
+                SVG,
+                "#",
+                "%23"
+            )
+    )
+// ======================================================================
+// 13 Challenge coverage
+// ======================================================================
+
+// [P1 Performance Movement HTML]
+P1 Performance Movement HTML =
+VAR __d0 =
+    [Portfolio Health - Project Average Change - Matched Score Points]
+
+VAR __d1 =
+    [Benefit Realisation % Change - Matched pp]
+
+VAR __d2 =
+    [Forecast Cost Overrun % Change - Matched pp]
+
+VAR __d3 =
+    [PMO Progress Change - Matched pp]
+
+VAR __d4 =
+    [PMO Delay Change - Matched Days]
+
+VAR __d5 =
+    [Critical Milestones Overdue Change - Matched count]
+
+
+/* =========================================================
+   PROJECT MOVEMENT TABLE
+========================================================= */
+
+VAR __projects =
+    FILTER (
+        ADDCOLUMNS (
+            SUMMARIZE (
+                DimProject,
+                DimProject[ProjectKey],
+                DimProject[ProjectName]
+            ),
+            "__change",
+                [Portfolio Health - Project Average Change - Matched Score Points]
+        ),
+        NOT ISBLANK ( [__change] )
+    )
+
+
+VAR __up =
+    TOPN (
+        3,
+        FILTER (
+            __projects,
+            [__change] > 0
+        ),
+        [__change], DESC,
+        DimProject[ProjectKey], ASC
+    )
+
+
+VAR __down =
+    TOPN (
+        3,
+        FILTER (
+            __projects,
+            [__change] < 0
+        ),
+        [__change], ASC,
+        DimProject[ProjectKey], ASC
+    )
+
+
+/* =========================================================
+   COLOURS
+========================================================= */
+
+VAR __Green = "#2FAE9F"
+VAR __Red = "#E06C75"
+VAR __Neutral = "#9AA1A8"
+
+
+/* =========================================================
+   PROJECT LISTS
+========================================================= */
+
+VAR __ups =
+    CONCATENATEX (
+        __up,
+
+        "<div class='mv-project'>
+
+            <div class='project-name'>" &
+                SUBSTITUTE (
+                    SUBSTITUTE (
+                        DimProject[ProjectName],
+                        "&",
+                        "&amp;"
+                    ),
+                    "<",
+                    "&lt;"
+                ) &
+            "</div>
+
+            <div class='project-value positive'>" &
+                FORMAT (
+                    [__change],
+                    "+0.0;-0.0;0.0"
+                ) &
+                " pts
+            </div>
+
+        </div>",
+
+        "",
+
+        [__change],
+        DESC
+    )
+
+
+VAR __downs =
+    CONCATENATEX (
+        __down,
+
+        "<div class='mv-project'>
+
+            <div class='project-name'>" &
+                SUBSTITUTE (
+                    SUBSTITUTE (
+                        DimProject[ProjectName],
+                        "&",
+                        "&amp;"
+                    ),
+                    "<",
+                    "&lt;"
+                ) &
+            "</div>
+
+            <div class='project-value negative'>" &
+                FORMAT (
+                    [__change],
+                    "+0.0;-0.0;0.0"
+                ) &
+                " pts
+            </div>
+
+        </div>",
+
+        "",
+
+        [__change],
+        ASC
+    )
+
+
+RETURN
+
+"
+<style>
+
+*{
+    box-sizing:border-box;
+}
+
+html,
+body{
+    margin:0;
+    padding:0;
+    width:100%;
+    height:100%;
+    background:transparent;
+}
+
+
+/* =========================================================
+   MAIN CONTAINER
+========================================================= */
+
+.mv{
+    width:100%;
+    height:100%;
+
+    padding:14px 18px 10px 18px;
+
+    background:transparent;
+
+    font-family:'Segoe UI',Arial,sans-serif;
+
+    color:#F4F6F7;
+
+    font-variant-numeric:tabular-nums;
+}
+
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.mv-header{
+    display:flex;
+
+    align-items:flex-start;
+    justify-content:space-between;
+
+    gap:20px;
+
+    margin-bottom:14px;
+}
+
+
+.mv-header-left{
+    min-width:0;
+}
+
+
+.mv-title{
+    margin:0;
+
+    font-size:18px;
+    line-height:1.18;
+
+    font-weight:600;
+
+    letter-spacing:-.025em;
+
+    color:#B3B3B3;
+}
+
+
+.mv-sub{
+    margin-top:5px;
+
+    font-size:12px;
+    line-height:1.4;
+
+    font-weight:400;
+
+    color:#969DA4;
+}
+
+
+/* =========================================================
+   LEGEND
+========================================================= */
+
+.mv-legend{
+    display:flex;
+
+    align-items:center;
+
+    gap:12px;
+
+    padding-top:3px;
+
+    flex-shrink:0;
+}
+
+
+.legend-item{
+    display:flex;
+
+    align-items:center;
+
+    gap:6px;
+
+    font-size:11px;
+
+    color:#A0A7AE;
+
+    white-space:nowrap;
+}
+
+
+.legend-dot{
+    width:7px;
+    height:7px;
+
+    border-radius:50%;
+}
+
+
+.legend-good{
+    background:#2FAE9F;
+}
+
+
+.legend-bad{
+    background:#E06C75;
+}
+
+
+/* =========================================================
+   KPI MOVEMENT GRID
+========================================================= */
+
+.mv-grid{
+    display:grid;
+
+    grid-template-columns:
+        repeat(6,minmax(0,1fr));
+
+    width:100%;
+
+    margin-bottom:15px;
+
+    padding:
+        12px
+        0
+        14px
+        0;
+
+    border-top:
+        1px solid
+        rgba(255,255,255,.08);
+
+    border-bottom:
+        1px solid
+        rgba(255,255,255,.08);
+}
+
+
+/* =========================================================
+   INDIVIDUAL KPI
+========================================================= */
+
+.mv-cell{
+    position:relative;
+
+    min-width:0;
+
+    padding:
+        0
+        16px;
+}
+
+
+.mv-cell:first-child{
+    padding-left:0;
+}
+
+
+.mv-cell:last-child{
+    padding-right:0;
+}
+
+
+.mv-cell:not(:last-child):after{
+    content:'';
+
+    position:absolute;
+
+    right:0;
+    top:3px;
+
+    width:1px;
+
+    height:45px;
+
+    background:
+        rgba(255,255,255,.075);
+}
+
+
+.mv-label{
+    display:block;
+
+    margin-bottom:6px;
+
+    font-size:12px;
+    line-height:1.2;
+
+    font-weight:500;
+
+    color:#AEB4BA;
+
+    white-space:nowrap;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+}
+
+
+.mv-value{
+    display:block;
+
+    font-size:22px;
+    line-height:1.12;
+
+    font-weight:600;
+
+    letter-spacing:-.025em;
+
+    white-space:nowrap;
+}
+
+
+.positive{
+    color:#2FAE9F;
+}
+
+
+.negative{
+    color:#E06C75;
+}
+
+
+.neutral{
+    color:#9AA1A8;
+}
+
+
+/* =========================================================
+   PROJECT MOVEMENT SECTION
+========================================================= */
+
+.mv-split{
+    display:grid;
+
+    grid-template-columns:
+        minmax(0,1fr)
+        minmax(0,1fr);
+
+    gap:32px;
+}
+
+
+/* =========================================================
+   SECTION HEADERS
+========================================================= */
+
+.mv-section{
+    min-width:0;
+}
+
+
+.mv-section-head{
+    display:flex;
+
+    align-items:center;
+
+    gap:8px;
+
+    margin-bottom:7px;
+}
+
+
+.mv-section-icon{
+    display:flex;
+
+    align-items:center;
+    justify-content:center;
+
+    width:18px;
+    height:18px;
+
+    border-radius:50%;
+
+    font-size:11px;
+    line-height:1;
+
+    font-weight:700;
+}
+
+
+.icon-up{
+    color:#2FAE9F;
+
+    background:
+        rgba(47,174,159,.11);
+
+    border:
+        1px solid
+        rgba(47,174,159,.24);
+}
+
+
+.icon-down{
+    color:#E06C75;
+
+    background:
+        rgba(224,108,117,.10);
+
+    border:
+        1px solid
+        rgba(224,108,117,.22);
+}
+
+
+.mv-section-title{
+    margin:0;
+
+    font-size:13px;
+    line-height:1.25;
+
+    font-weight:600;
+
+    color:#DDE1E4;
+}
+
+
+/* =========================================================
+   PROJECT ROW
+========================================================= */
+
+.mv-project{
+    display:flex;
+
+    align-items:center;
+    justify-content:space-between;
+
+    gap:16px;
+
+    min-height:25px;
+
+    border-bottom:
+        1px solid
+        rgba(255,255,255,.045);
+}
+
+
+.mv-project:last-child{
+    border-bottom:none;
+}
+
+
+.project-name{
+    min-width:0;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+
+    white-space:nowrap;
+
+    font-size:12px;
+    line-height:1.35;
+
+    font-weight:400;
+
+    color:#B6BCC2;
+}
+
+
+.project-value{
+    flex-shrink:0;
+
+    font-size:12px;
+    line-height:1.35;
+
+    font-weight:600;
+}
+
+
+/* =========================================================
+   EMPTY STATE
+========================================================= */
+
+.mv-empty{
+    padding-top:2px;
+
+    font-size:12px;
+
+    color:#7F878E;
+}
+
+
+/* =========================================================
+   RESPONSIVE SAFETY
+========================================================= */
+
+@media(max-width:900px){
+
+    .mv{
+        padding-left:12px;
+        padding-right:12px;
+    }
+
+    .mv-grid{
+        gap:0;
+    }
+
+    .mv-cell{
+        padding-left:9px;
+        padding-right:9px;
+    }
+
+    .mv-value{
+        font-size:19px;
+    }
+
+    .mv-label{
+        font-size:11px;
+    }
+
+}
+
+
+/* =========================================================
+   REDUCED MOTION
+========================================================= */
+
+@media(prefers-reduced-motion:reduce){
+
+    *{
+        animation:none !important;
+        transition:none !important;
+    }
+
+}
+
+</style>
+
+
+<div class='mv'>
+
+
+    <!-- =====================================================
+         HEADER
+    ====================================================== -->
+
+    <div class='mv-header'>
+
+        <div class='mv-header-left'>
+
+            <div class='mv-title'>
+                What improved and what deteriorated?
+            </div>
+
+            <div class='mv-sub'>" &
+
+                FORMAT (
+                    [Comparison Reporting Month],
+                    "mmm yyyy"
+                ) &
+
+                " to " &
+
+                FORMAT (
+                    [Selected Reporting Month],
+                    "mmm yyyy"
+                ) &
+
+                " · " &
+
+                FORMAT (
+                    [Projects As Of - Matched Current],
+                    "0"
+                ) &
+
+                " matched projects
+
+            </div>
+
+        </div>
+
+
+        <div class='mv-legend'>
+
+            <div class='legend-item'>
+
+                <span class='legend-dot legend-good'>
+                </span>
+
+                Favourable
+
+            </div>
+
+
+            <div class='legend-item'>
+
+                <span class='legend-dot legend-bad'>
+                </span>
+
+                Unfavourable
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+
+    <!-- =====================================================
+         MOVEMENT KPIs
+    ====================================================== -->
+
+    <div class='mv-grid'>
+
+
+        <!-- HEALTH -->
+
+        <div class='mv-cell'>
+
+            <span class='mv-label'>
+                Health
+            </span>
+
+            <span
+                class='mv-value " &
+
+                IF (
+                    ISBLANK ( __d0 ) ||
+                    ABS ( __d0 ) < 0.05,
+
+                    "neutral",
+
+                    IF (
+                        __d0 > 0,
+                        "positive",
+                        "negative"
+                    )
+                ) &
+
+                "'
+            >" &
+
+                IF (
+                    ISBLANK ( __d0 ),
+
+                    "N/A",
+
+                    FORMAT (
+                        __d0,
+                        "+0.0;-0.0;0.0"
+                    ) &
+                    " pts"
+                ) &
+
+            "</span>
+
+        </div>
+
+
+
+        <!-- BENEFIT DELIVERY -->
+
+        <div class='mv-cell'>
+
+            <span class='mv-label'>
+                Benefit delivery
+            </span>
+
+            <span
+                class='mv-value " &
+
+                IF (
+                    ISBLANK ( __d1 ) ||
+                    ABS ( __d1 ) < 0.05,
+
+                    "neutral",
+
+                    IF (
+                        __d1 > 0,
+                        "positive",
+                        "negative"
+                    )
+                ) &
+
+                "'
+            >" &
+
+                IF (
+                    ISBLANK ( __d1 ),
+
+                    "N/A",
+
+                    FORMAT (
+                        __d1,
+                        "+0.0;-0.0;0.0"
+                    ) &
+                    " pp"
+                ) &
+
+            "</span>
+
+        </div>
+
+
+
+        <!-- COST OVERRUN -->
+
+        <div class='mv-cell'>
+
+            <span class='mv-label'>
+                Cost overrun
+            </span>
+
+            <span
+                class='mv-value " &
+
+                IF (
+                    ISBLANK ( __d2 ) ||
+                    ABS ( __d2 ) < 0.05,
+
+                    "neutral",
+
+                    IF (
+                        __d2 < 0,
+                        "positive",
+                        "negative"
+                    )
+                ) &
+
+                "'
+            >" &
+
+                IF (
+                    ISBLANK ( __d2 ),
+
+                    "N/A",
+
+                    FORMAT (
+                        __d2,
+                        "+0.0;-0.0;0.0"
+                    ) &
+                    " pp"
+                ) &
+
+            "</span>
+
+        </div>
+
+
+
+        <!-- PROGRESS VS PLAN -->
+
+        <div class='mv-cell'>
+
+            <span class='mv-label'>
+                Progress vs plan
+            </span>
+
+            <span
+                class='mv-value " &
+
+                IF (
+                    ISBLANK ( __d3 ) ||
+                    ABS ( __d3 ) < 0.05,
+
+                    "neutral",
+
+                    IF (
+                        __d3 > 0,
+                        "positive",
+                        "negative"
+                    )
+                ) &
+
+                "'
+            >" &
+
+                IF (
+                    ISBLANK ( __d3 ),
+
+                    "N/A",
+
+                    FORMAT (
+                        __d3,
+                        "+0.0;-0.0;0.0"
+                    ) &
+                    " pp"
+                ) &
+
+            "</span>
+
+        </div>
+
+
+
+        <!-- DELAY -->
+
+        <div class='mv-cell'>
+
+            <span class='mv-label'>
+                Delay
+            </span>
+
+            <span
+                class='mv-value " &
+
+                IF (
+                    ISBLANK ( __d4 ) ||
+                    ABS ( __d4 ) < 0.05,
+
+                    "neutral",
+
+                    IF (
+                        __d4 < 0,
+                        "positive",
+                        "negative"
+                    )
+                ) &
+
+                "'
+            >" &
+
+                IF (
+                    ISBLANK ( __d4 ),
+
+                    "N/A",
+
+                    FORMAT (
+                        __d4,
+                        "+0.0;-0.0;0.0"
+                    ) &
+                    " days"
+                ) &
+
+            "</span>
+
+        </div>
+
+
+
+        <!-- CRITICAL MILESTONES -->
+
+        <div class='mv-cell'>
+
+            <span class='mv-label'>
+                Critical milestones
+            </span>
+
+            <span
+                class='mv-value " &
+
+                IF (
+                    ISBLANK ( __d5 ) ||
+                    ABS ( __d5 ) < 0.05,
+
+                    "neutral",
+
+                    IF (
+                        __d5 < 0,
+                        "positive",
+                        "negative"
+                    )
+                ) &
+
+                "'
+            >" &
+
+                IF (
+                    ISBLANK ( __d5 ),
+
+                    "N/A",
+
+                    FORMAT (
+                        __d5,
+                        "+0.0;-0.0;0.0"
+                    ) &
+                    " count"
+                ) &
+
+            "</span>
+
+        </div>
+
+
+    </div>
+
+
+
+    <!-- =====================================================
+         PROJECT MOVEMENT
+    ====================================================== -->
+
+    <div class='mv-split'>
+
+
+        <!-- IMPROVEMENTS -->
+
+        <div class='mv-section'>
+
+            <div class='mv-section-head'>
+
+                <span class='mv-section-icon icon-up'>
+                    ↑
+                </span>
+
+                <h4 class='mv-section-title'>
+                    Largest health improvements
+                </h4>
+
+            </div>
+
+
+            " &
+
+            IF (
+                COUNTROWS ( __up ) = 0,
+
+                "<div class='mv-empty'>
+                    No positive movements
+                </div>",
+
+                __ups
+            ) & "
+
+        </div>
+
+
+
+        <!-- DECLINES -->
+
+        <div class='mv-section'>
+
+            <div class='mv-section-head'>
+
+                <span class='mv-section-icon icon-down'>
+                    ↓
+                </span>
+
+                <h4 class='mv-section-title'>
+                    Largest health declines
+                </h4>
+
+            </div>
+
+
+            " &
+
+            IF (
+                COUNTROWS ( __down ) = 0,
+
+                "<div class='mv-empty'>
+                    No negative movements
+                </div>",
+
+                __downs
+            ) & "
+
+        </div>
+
+
+    </div>
+
+
+</div>
+"
+
+// [P2 Capacity Outcomes HTML]
+P2 Capacity Outcomes HTML =
+VAR __p =
+    FILTER (
+        ADDCOLUMNS (
+            VALUES ( DimProject[ProjectKey] ),
+            "__n", [Projects As Of],
+            "__cap", [Capacity Coverage %],
+            "__delay", [Forecast Delay Days - Project Average],
+            "__progress", [Progress Gap pp - Project Average],
+            "__milestone", [Critical Milestones Overdue]
+        ),
+        [__n] > 0
+            && NOT ISBLANK ( [__cap] )
+    )
+
+VAR __short =
+    FILTER (
+        __p,
+        [__cap] < 1
+    )
+
+VAR __covered =
+    FILTER (
+        __p,
+        [__cap] >= 1
+    )
+
+VAR __n1 =
+    COUNTROWS ( __short )
+
+VAR __n2 =
+    COUNTROWS ( __covered )
+
+VAR __delay1 =
+    AVERAGEX (
+        __short,
+        [__delay]
+    )
+
+VAR __delay2 =
+    AVERAGEX (
+        __covered,
+        [__delay]
+    )
+
+VAR __gap1 =
+    AVERAGEX (
+        __short,
+        [__progress]
+    )
+
+VAR __gap2 =
+    AVERAGEX (
+        __covered,
+        [__progress]
+    )
+
+VAR __mil1 =
+    DIVIDE (
+        COALESCE (
+            COUNTROWS (
+                FILTER (
+                    __short,
+                    NOT ISBLANK ( [__milestone] )
+                        && [__milestone] > 0
+                )
+            ),
+            0
+        ),
+        COUNTROWS (
+            FILTER (
+                __short,
+                NOT ISBLANK ( [__milestone] )
+            )
+        )
+    )
+
+VAR __mil2 =
+    DIVIDE (
+        COALESCE (
+            COUNTROWS (
+                FILTER (
+                    __covered,
+                    NOT ISBLANK ( [__milestone] )
+                        && [__milestone] > 0
+                )
+            ),
+            0
+        ),
+        COUNTROWS (
+            FILTER (
+                __covered,
+                NOT ISBLANK ( [__milestone] )
+            )
+        )
+    )
+
+
+/* =========================================================
+   DARK MODE COLOURS
+========================================================= */
+
+VAR _Panel =
+    "#303235"
+
+VAR _Border =
+    "#4F5053"
+
+VAR _Title =
+    "#B3B3B3"
+
+VAR _Subtitle =
+    "#808080"
+
+VAR _Text =
+    "#E8EAEC"
+
+VAR _Secondary =
+    "#A3A7AB"
+
+VAR _Muted =
+    "#808080"
+
+VAR _Amber =
+    "#B68125"
+
+VAR _Green =
+    "#218C83"
+
+
+RETURN
+
+"
+<style>
+
+*{
+    box-sizing:border-box;
+}
+
+html,
+body{
+    margin:0;
+    padding:0;
+
+    width:100%;
+    height:100%;
+
+    background:transparent;
+}
+
+
+/* =========================================================
+   MAIN WRAPPER
+========================================================= */
+
+.co{
+    width:100%;
+    height:100%;
+
+    padding:12px 16px 10px 16px;
+
+    background:transparent;
+
+    font-family:'Segoe UI',Arial,sans-serif;
+
+    color:" & _Text & ";
+
+    font-size:13px;
+
+    font-variant-numeric:tabular-nums;
+}
+
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.co-title{
+    margin:0;
+
+    font-size:19px;
+
+    line-height:24px;
+
+    font-weight:600;
+
+    letter-spacing:-.015em;
+
+    color:" & _Title & ";
+}
+
+
+.co-subtitle{
+    margin:4px 0 12px 0;
+
+    font-size:12px;
+
+    line-height:17px;
+
+    font-weight:400;
+
+    color:" & _Subtitle & ";
+}
+
+
+/* =========================================================
+   TWO-COLUMN COMPARISON
+========================================================= */
+
+.co-grid{
+    display:grid;
+
+    grid-template-columns:
+        minmax(0,1fr)
+        minmax(0,1fr);
+
+    gap:14px;
+}
+
+
+/* =========================================================
+   COMPARISON PANEL
+========================================================= */
+
+.co-box{
+    position:relative;
+
+    min-width:0;
+
+    padding:12px 14px 11px 14px;
+
+    background:" & _Panel & ";
+
+    border:
+        1px solid
+        " & _Border & ";
+
+    border-radius:10px;
+
+    overflow:hidden;
+}
+
+
+/* accent line */
+
+.co-box:before{
+    content:'';
+
+    position:absolute;
+
+    left:0;
+    right:0;
+    top:0;
+
+    height:3px;
+
+    background:" & _Amber & ";
+}
+
+
+.co-box.covered:before{
+    background:" & _Green & ";
+}
+
+
+/* =========================================================
+   PANEL HEADER
+========================================================= */
+
+.co-head{
+    margin-top:2px;
+
+    font-size:14px;
+
+    line-height:19px;
+
+    font-weight:600;
+
+    color:" & _Text & ";
+}
+
+
+.co-count{
+    margin-top:3px;
+    margin-bottom:11px;
+
+    font-size:12px;
+
+    line-height:16px;
+
+    font-weight:400;
+
+    color:" & _Secondary & ";
+}
+
+
+/* =========================================================
+   METRIC ROWS
+========================================================= */
+
+.co-line{
+    display:flex;
+
+    align-items:center;
+
+    justify-content:space-between;
+
+    gap:14px;
+
+    min-height:29px;
+
+    padding:5px 0;
+
+    border-top:
+        1px solid
+        #414347;
+}
+
+
+.co-line:first-of-type{
+    border-top:none;
+}
+
+
+.co-label{
+    min-width:0;
+
+    font-size:12.5px;
+
+    line-height:17px;
+
+    font-weight:400;
+
+    color:" & _Secondary & ";
+}
+
+
+.co-value{
+    flex-shrink:0;
+
+    font-size:13px;
+
+    line-height:17px;
+
+    font-weight:600;
+
+    color:" & _Text & ";
+
+    text-align:right;
+}
+
+
+/* =========================================================
+   OPTIONAL STATUS COLOUR
+========================================================= */
+
+.shortfall-value{
+    color:" & _Amber & ";
+}
+
+
+.covered-value{
+    color:" & _Green & ";
+}
+
+
+/* =========================================================
+   FOOTNOTE
+========================================================= */
+
+.co-note{
+    margin-top:12px;
+
+    padding-top:9px;
+
+    border-top:
+        1px solid
+        " & _Border & ";
+
+    font-size:11.5px;
+
+    line-height:1.45;
+
+    font-weight:400;
+
+    color:" & _Muted & ";
+}
+
+
+/* =========================================================
+   RESPONSIVE SAFETY
+========================================================= */
+
+@media(max-width:800px){
+
+    .co{
+        padding-left:12px;
+        padding-right:12px;
+    }
+
+    .co-grid{
+        gap:10px;
+    }
+
+    .co-box{
+        padding-left:11px;
+        padding-right:11px;
+    }
+
+}
+
+
+/* =========================================================
+   REDUCED MOTION
+========================================================= */
+
+@media(prefers-reduced-motion:reduce){
+
+    *{
+        animation:none !important;
+        transition:none !important;
+    }
+
+}
+
+</style>
+
+
+<div class='co'>
+
+
+    <!-- =====================================================
+         HEADER
+    ====================================================== -->
+
+    <div class='co-title'>
+        Capacity and delivery outcomes
+    </div>
+
+    <div class='co-subtitle'>
+        Latest-reported coverage below 100% versus at least 100%
+    </div>
+
+
+
+    <!-- =====================================================
+         COMPARISON
+    ====================================================== -->
+
+    <div class='co-grid'>
+
+
+        <!-- =================================================
+             CAPACITY SHORTFALL
+        ================================================== -->
+
+        <div class='co-box shortfall'>
+
+            <div class='co-head'>
+                Capacity shortfall
+            </div>
+
+            <div class='co-count'>" &
+
+                FORMAT (
+                    COALESCE (
+                        __n1,
+                        0
+                    ),
+                    "0"
+                ) &
+
+                " projects
+
+            </div>
+
+
+            <div class='co-line'>
+
+                <span class='co-label'>
+                    Average delay
+                </span>
+
+                <span class='co-value'>" &
+
+                    IF (
+                        ISBLANK ( __delay1 ),
+
+                        "N/A",
+
+                        FORMAT (
+                            __delay1,
+                            "0.0"
+                        ) &
+                        " d"
+                    ) &
+
+                "</span>
+
+            </div>
+
+
+            <div class='co-line'>
+
+                <span class='co-label'>
+                    Progress vs plan
+                </span>
+
+                <span class='co-value'>" &
+
+                    IF (
+                        ISBLANK ( __gap1 ),
+
+                        "N/A",
+
+                        FORMAT (
+                            __gap1,
+                            "+0.0;-0.0;0.0"
+                        ) &
+                        " pp"
+                    ) &
+
+                "</span>
+
+            </div>
+
+
+            <div class='co-line'>
+
+                <span class='co-label'>
+                    Projects with critical late milestones
+                </span>
+
+                <span class='co-value'>" &
+
+                    IF (
+                        ISBLANK ( __mil1 ),
+
+                        "N/A",
+
+                        FORMAT (
+                            __mil1,
+                            "0%"
+                        )
+                    ) &
+
+                "</span>
+
+            </div>
+
+        </div>
+
+
+
+        <!-- =================================================
+             CAPACITY COVERED
+        ================================================== -->
+
+        <div class='co-box covered'>
+
+            <div class='co-head'>
+                Capacity covered
+            </div>
+
+            <div class='co-count'>" &
+
+                FORMAT (
+                    COALESCE (
+                        __n2,
+                        0
+                    ),
+                    "0"
+                ) &
+
+                " projects
+
+            </div>
+
+
+            <div class='co-line'>
+
+                <span class='co-label'>
+                    Average delay
+                </span>
+
+                <span class='co-value'>" &
+
+                    IF (
+                        ISBLANK ( __delay2 ),
+
+                        "N/A",
+
+                        FORMAT (
+                            __delay2,
+                            "0.0"
+                        ) &
+                        " d"
+                    ) &
+
+                "</span>
+
+            </div>
+
+
+            <div class='co-line'>
+
+                <span class='co-label'>
+                    Progress vs plan
+                </span>
+
+                <span class='co-value'>" &
+
+                    IF (
+                        ISBLANK ( __gap2 ),
+
+                        "N/A",
+
+                        FORMAT (
+                            __gap2,
+                            "+0.0;-0.0;0.0"
+                        ) &
+                        " pp"
+                    ) &
+
+                "</span>
+
+            </div>
+
+
+            <div class='co-line'>
+
+                <span class='co-label'>
+                    Projects with critical late milestones
+                </span>
+
+                <span class='co-value'>" &
+
+                    IF (
+                        ISBLANK ( __mil2 ),
+
+                        "N/A",
+
+                        FORMAT (
+                            __mil2,
+                            "0%"
+                        )
+                    ) &
+
+                "</span>
+
+            </div>
+
+        </div>
+
+
+    </div>
+
+
+
+    <!-- =====================================================
+         FOOTNOTE
+    ====================================================== -->
+
+    
+
+
+</div>
+"

@@ -1,0 +1,2006 @@
+// Analytical DAX measures (114)
+// Extracted from the Power BI model (template export). Home table: 'Portfolio Measures'.
+// Grouped by the model's display folders. Only measures used by the Portfolio Health, Delivery Risk and
+// Value & Decisions pages (and their dependencies) are included.
+
+// ======================================================================
+// 00 Reporting Context
+// ======================================================================
+
+// [Selected Reporting Month]   format: mmm yyyy
+Selected Reporting Month =
+VAR __Dates = VALUES(DimDate[DateKey])
+VAR __Key = CALCULATE(MAX(FactProjectMonthly[ReportingDateKey]), REMOVEFILTERS(), TREATAS(__Dates, FactProjectMonthly[ReportingDateKey]))
+RETURN IF(NOT ISBLANK(__Key), DATE(INT(__Key / 10000), INT(MOD(__Key, 10000) / 100), MOD(__Key, 100)))
+
+// [Carried Forward Projects]   format: #,0
+Carried Forward Projects =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN IF(NOT ISEMPTY(__Rows), COALESCE(COUNTROWS(FILTER(__Rows,FactProjectMonthly[ReportingDateKey] < __CurrentDateKey)),0))
+
+// [Comparison Reporting Month]   format: mmm yyyy
+Comparison Reporting Month =
+VAR __Month = [Selected Reporting Month]
+VAR __Key = IF(NOT ISBLANK(__Month), YEAR(__Month)*10000+MONTH(__Month)*100+DAY(__Month))
+VAR __Previous = IF(NOT ISBLANK(__Key), MAXX(FILTER(ALL(FactProjectMonthly), FactProjectMonthly[ReportingDateKey] < __Key), FactProjectMonthly[ReportingDateKey]))
+RETURN IF(NOT ISBLANK(__Previous), DATE(INT(__Previous/10000), INT(MOD(__Previous,10000)/100), MOD(__Previous,100)))
+// ======================================================================
+// 01 Current Snapshot
+// ======================================================================
+
+// [Actual Cost to Date EUR]   format: €#,0;(€#,0);€0
+Actual Cost to Date EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows, FactProjectMonthly[ActualCostToDateEUR])
+
+// [Amber Projects]   format: #,0
+Amber Projects =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN IF(NOT ISEMPTY(__Rows), COALESCE(COUNTROWS(FILTER(__Rows, FactProjectMonthly[RAGStatus] = "Amber")), 0))
+
+// [Planned Benefit to Date EUR]   format: €#,0;(€#,0);€0
+Planned Benefit to Date EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows, FactProjectMonthly[PlannedBenefitToDateEUR])
+
+// [Realised Benefit to Date EUR]   format: €#,0;(€#,0);€0
+Realised Benefit to Date EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows, FactProjectMonthly[RealisedBenefitToDateEUR])
+
+// [Benefit Realisation %]   format: 0.0%;(0.0%);0.0%
+Benefit Realisation % =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN DIVIDE(SUMX(__Rows, FactProjectMonthly[RealisedBenefitToDateEUR]),SUMX(__Rows, FactProjectMonthly[PlannedBenefitToDateEUR]))
+
+// [Budget EUR]   format: €#,0;(€#,0);€0
+Budget EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows, FactProjectMonthly[BaselineBudgetEUR])
+
+// [Forecast Benefit EUR]   format: €#,0;(€#,0);€0
+Forecast Benefit EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows, FactProjectMonthly[ForecastBenefitEUR])
+
+// [Forecast Cost EUR]   format: €#,0;(€#,0);€0
+Forecast Cost EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows, FactProjectMonthly[ForecastTotalCostEUR])
+
+// [Forecast Cost Overrun %]   format: 0.0%;(0.0%);0.0%
+Forecast Cost Overrun % =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN DIVIDE(SUMX(__Rows, FactProjectMonthly[ForecastTotalCostEUR]-FactProjectMonthly[BaselineBudgetEUR]), SUMX(__Rows, FactProjectMonthly[BaselineBudgetEUR]))
+
+// [Forecast Cost Overrun EUR]   format: €#,0;(€#,0);€0
+Forecast Cost Overrun EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows, FactProjectMonthly[ForecastTotalCostEUR]-FactProjectMonthly[BaselineBudgetEUR])
+
+// [Forecast Delay Days - Project Average]   format: 0.0" days"
+Forecast Delay Days - Project Average =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN DIVIDE(SUMX(__Rows, FactProjectMonthly[ForecastDelayDays]), COUNTX(__Rows, FactProjectMonthly[ForecastDelayDays]))
+
+// [Green Projects]   format: #,0
+Green Projects =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN IF(NOT ISEMPTY(__Rows), COALESCE(COUNTROWS(FILTER(__Rows, FactProjectMonthly[RAGStatus] = "Green")), 0))
+
+// [Portfolio Health - Project Average]   format: 0.0
+Portfolio Health - Project Average =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN DIVIDE(SUMX(__Rows, FactProjectMonthly[PortfolioHealthScore]), COUNTX(__Rows, FactProjectMonthly[PortfolioHealthScore]))
+
+// [Projects As Of]   format: #,0
+Projects As Of =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows, 1)
+
+// [Red Projects]   format: #,0
+Red Projects =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN IF(NOT ISEMPTY(__Rows), COALESCE(COUNTROWS(FILTER(__Rows, FactProjectMonthly[RAGStatus] = "Red")), 0))
+
+// [Progress Gap pp - Project Average]   format: 0.0" pp";(0.0)" pp";0.0" pp"
+Progress Gap pp - Project Average =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN 100 * DIVIDE(SUMX(FILTER(__Rows, NOT ISBLANK(FactProjectMonthly[ActualProgressPct]) && NOT ISBLANK(FactProjectMonthly[PlannedProgressPct])), FactProjectMonthly[ActualProgressPct]-FactProjectMonthly[PlannedProgressPct]), COUNTROWS(FILTER(__Rows, NOT ISBLANK(FactProjectMonthly[ActualProgressPct]) && NOT ISBLANK(FactProjectMonthly[PlannedProgressPct]))))
+
+// [Active Projects]   format: #,0
+Active Projects =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN IF(NOT ISEMPTY(__Rows), COALESCE(COUNTROWS(FILTER(__Rows, FactProjectMonthly[ProjectStatus] = "Active")), 0))
+
+// [Baseline Benefit EUR]   format: €#,0;(€#,0);€0
+Baseline Benefit EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows, FactProjectMonthly[PlannedBenefitEUR])
+// ======================================================================
+// 03 Matched Cohort\Current
+// ======================================================================
+
+// [Portfolio Health - Project Average - Matched Current]   format: 0.0
+Portfolio Health - Project Average - Matched Current =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+
+VAR __PriorMonth = [Comparison Reporting Month]
+VAR __PriorDateKey = IF(NOT ISBLANK(__PriorMonth), YEAR(__PriorMonth)*10000+MONTH(__PriorMonth)*100+DAY(__PriorMonth))
+VAR __PriorCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__PriorMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __PriorMonth),
+        "__PriorSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __PriorDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __PriorKeys = SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Key", [__PriorSnapshot])
+
+VAR __MatchedProjects = INTERSECT(
+    SELECTCOLUMNS(__CurrentVisible, "__Project", FactProjectMonthly[ProjectKey]),
+    SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Project", DimProject[ProjectKey])
+)
+VAR __Rows = FILTER(__CurrentVisible, FactProjectMonthly[ProjectKey] IN __MatchedProjects)
+RETURN DIVIDE(SUMX(__Rows, FactProjectMonthly[PortfolioHealthScore]), COUNTX(__Rows, FactProjectMonthly[PortfolioHealthScore]))
+
+// [Benefit Realisation % - Matched Current]   format: 0.0%;(0.0%);0.0%
+Benefit Realisation % - Matched Current =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+
+VAR __PriorMonth = [Comparison Reporting Month]
+VAR __PriorDateKey = IF(NOT ISBLANK(__PriorMonth), YEAR(__PriorMonth)*10000+MONTH(__PriorMonth)*100+DAY(__PriorMonth))
+VAR __PriorCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__PriorMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __PriorMonth),
+        "__PriorSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __PriorDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __PriorKeys = SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Key", [__PriorSnapshot])
+
+VAR __MatchedProjects = INTERSECT(
+    SELECTCOLUMNS(__CurrentVisible, "__Project", FactProjectMonthly[ProjectKey]),
+    SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Project", DimProject[ProjectKey])
+)
+VAR __Rows = FILTER(__CurrentVisible, FactProjectMonthly[ProjectKey] IN __MatchedProjects)
+RETURN DIVIDE(SUMX(__Rows, FactProjectMonthly[RealisedBenefitToDateEUR]),SUMX(__Rows, FactProjectMonthly[PlannedBenefitToDateEUR]))
+
+// [Forecast Cost Overrun % - Matched Current]   format: 0.0%;(0.0%);0.0%
+Forecast Cost Overrun % - Matched Current =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+
+VAR __PriorMonth = [Comparison Reporting Month]
+VAR __PriorDateKey = IF(NOT ISBLANK(__PriorMonth), YEAR(__PriorMonth)*10000+MONTH(__PriorMonth)*100+DAY(__PriorMonth))
+VAR __PriorCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__PriorMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __PriorMonth),
+        "__PriorSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __PriorDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __PriorKeys = SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Key", [__PriorSnapshot])
+
+VAR __MatchedProjects = INTERSECT(
+    SELECTCOLUMNS(__CurrentVisible, "__Project", FactProjectMonthly[ProjectKey]),
+    SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Project", DimProject[ProjectKey])
+)
+VAR __Rows = FILTER(__CurrentVisible, FactProjectMonthly[ProjectKey] IN __MatchedProjects)
+RETURN DIVIDE(SUMX(__Rows, FactProjectMonthly[ForecastTotalCostEUR]-FactProjectMonthly[BaselineBudgetEUR]), SUMX(__Rows, FactProjectMonthly[BaselineBudgetEUR]))
+
+// [Progress Gap pp - Project Average - Matched Current]   format: 0.0" pp";(0.0)" pp";0.0" pp"
+Progress Gap pp - Project Average - Matched Current =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+
+VAR __PriorMonth = [Comparison Reporting Month]
+VAR __PriorDateKey = IF(NOT ISBLANK(__PriorMonth), YEAR(__PriorMonth)*10000+MONTH(__PriorMonth)*100+DAY(__PriorMonth))
+VAR __PriorCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__PriorMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __PriorMonth),
+        "__PriorSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __PriorDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __PriorKeys = SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Key", [__PriorSnapshot])
+
+VAR __MatchedProjects = INTERSECT(
+    SELECTCOLUMNS(__CurrentVisible, "__Project", FactProjectMonthly[ProjectKey]),
+    SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Project", DimProject[ProjectKey])
+)
+VAR __Rows = FILTER(__CurrentVisible, FactProjectMonthly[ProjectKey] IN __MatchedProjects)
+RETURN 100 * DIVIDE(SUMX(FILTER(__Rows, NOT ISBLANK(FactProjectMonthly[ActualProgressPct]) && NOT ISBLANK(FactProjectMonthly[PlannedProgressPct])), FactProjectMonthly[ActualProgressPct]-FactProjectMonthly[PlannedProgressPct]), COUNTROWS(FILTER(__Rows, NOT ISBLANK(FactProjectMonthly[ActualProgressPct]) && NOT ISBLANK(FactProjectMonthly[PlannedProgressPct]))))
+
+// [Forecast Delay Days - Project Average - Matched Current]   format: 0.0" days"
+Forecast Delay Days - Project Average - Matched Current =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+
+VAR __PriorMonth = [Comparison Reporting Month]
+VAR __PriorDateKey = IF(NOT ISBLANK(__PriorMonth), YEAR(__PriorMonth)*10000+MONTH(__PriorMonth)*100+DAY(__PriorMonth))
+VAR __PriorCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__PriorMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __PriorMonth),
+        "__PriorSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __PriorDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __PriorKeys = SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Key", [__PriorSnapshot])
+
+VAR __MatchedProjects = INTERSECT(
+    SELECTCOLUMNS(__CurrentVisible, "__Project", FactProjectMonthly[ProjectKey]),
+    SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Project", DimProject[ProjectKey])
+)
+VAR __Rows = FILTER(__CurrentVisible, FactProjectMonthly[ProjectKey] IN __MatchedProjects)
+RETURN DIVIDE(SUMX(__Rows, FactProjectMonthly[ForecastDelayDays]), COUNTX(__Rows, FactProjectMonthly[ForecastDelayDays]))
+
+// [Projects As Of - Matched Current]   format: #,0
+Projects As Of - Matched Current =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+
+VAR __PriorMonth = [Comparison Reporting Month]
+VAR __PriorDateKey = IF(NOT ISBLANK(__PriorMonth), YEAR(__PriorMonth)*10000+MONTH(__PriorMonth)*100+DAY(__PriorMonth))
+VAR __PriorCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__PriorMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __PriorMonth),
+        "__PriorSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __PriorDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __PriorKeys = SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Key", [__PriorSnapshot])
+
+VAR __MatchedProjects = INTERSECT(
+    SELECTCOLUMNS(__CurrentVisible, "__Project", FactProjectMonthly[ProjectKey]),
+    SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Project", DimProject[ProjectKey])
+)
+VAR __Rows = FILTER(__CurrentVisible, FactProjectMonthly[ProjectKey] IN __MatchedProjects)
+RETURN SUMX(__Rows, 1)
+// ======================================================================
+// 03 Matched Cohort\Prior
+// ======================================================================
+
+// [Portfolio Health - Project Average - Matched Prior]   format: 0.0
+Portfolio Health - Project Average - Matched Prior =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+
+VAR __PriorMonth = [Comparison Reporting Month]
+VAR __PriorDateKey = IF(NOT ISBLANK(__PriorMonth), YEAR(__PriorMonth)*10000+MONTH(__PriorMonth)*100+DAY(__PriorMonth))
+VAR __PriorCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__PriorMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __PriorMonth),
+        "__PriorSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __PriorDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __PriorKeys = SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Key", [__PriorSnapshot])
+
+VAR __MatchedProjects = INTERSECT(
+    SELECTCOLUMNS(__CurrentVisible, "__Project", FactProjectMonthly[ProjectKey]),
+    SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Project", DimProject[ProjectKey])
+)
+VAR __Rows = FILTER(__AllRows, FactProjectMonthly[SnapshotKey] IN __PriorKeys && FactProjectMonthly[ProjectKey] IN __MatchedProjects)
+RETURN DIVIDE(SUMX(__Rows, FactProjectMonthly[PortfolioHealthScore]), COUNTX(__Rows, FactProjectMonthly[PortfolioHealthScore]))
+
+// [Benefit Realisation % - Matched Prior]   format: 0.0%;(0.0%);0.0%
+Benefit Realisation % - Matched Prior =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+
+VAR __PriorMonth = [Comparison Reporting Month]
+VAR __PriorDateKey = IF(NOT ISBLANK(__PriorMonth), YEAR(__PriorMonth)*10000+MONTH(__PriorMonth)*100+DAY(__PriorMonth))
+VAR __PriorCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__PriorMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __PriorMonth),
+        "__PriorSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __PriorDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __PriorKeys = SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Key", [__PriorSnapshot])
+
+VAR __MatchedProjects = INTERSECT(
+    SELECTCOLUMNS(__CurrentVisible, "__Project", FactProjectMonthly[ProjectKey]),
+    SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Project", DimProject[ProjectKey])
+)
+VAR __Rows = FILTER(__AllRows, FactProjectMonthly[SnapshotKey] IN __PriorKeys && FactProjectMonthly[ProjectKey] IN __MatchedProjects)
+RETURN DIVIDE(SUMX(__Rows, FactProjectMonthly[RealisedBenefitToDateEUR]),SUMX(__Rows, FactProjectMonthly[PlannedBenefitToDateEUR]))
+
+// [Forecast Cost Overrun % - Matched Prior]   format: 0.0%;(0.0%);0.0%
+Forecast Cost Overrun % - Matched Prior =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+
+VAR __PriorMonth = [Comparison Reporting Month]
+VAR __PriorDateKey = IF(NOT ISBLANK(__PriorMonth), YEAR(__PriorMonth)*10000+MONTH(__PriorMonth)*100+DAY(__PriorMonth))
+VAR __PriorCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__PriorMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __PriorMonth),
+        "__PriorSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __PriorDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __PriorKeys = SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Key", [__PriorSnapshot])
+
+VAR __MatchedProjects = INTERSECT(
+    SELECTCOLUMNS(__CurrentVisible, "__Project", FactProjectMonthly[ProjectKey]),
+    SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Project", DimProject[ProjectKey])
+)
+VAR __Rows = FILTER(__AllRows, FactProjectMonthly[SnapshotKey] IN __PriorKeys && FactProjectMonthly[ProjectKey] IN __MatchedProjects)
+RETURN DIVIDE(SUMX(__Rows, FactProjectMonthly[ForecastTotalCostEUR]-FactProjectMonthly[BaselineBudgetEUR]), SUMX(__Rows, FactProjectMonthly[BaselineBudgetEUR]))
+
+// [Progress Gap pp - Project Average - Matched Prior]   format: 0.0" pp";(0.0)" pp";0.0" pp"
+Progress Gap pp - Project Average - Matched Prior =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+
+VAR __PriorMonth = [Comparison Reporting Month]
+VAR __PriorDateKey = IF(NOT ISBLANK(__PriorMonth), YEAR(__PriorMonth)*10000+MONTH(__PriorMonth)*100+DAY(__PriorMonth))
+VAR __PriorCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__PriorMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __PriorMonth),
+        "__PriorSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __PriorDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __PriorKeys = SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Key", [__PriorSnapshot])
+
+VAR __MatchedProjects = INTERSECT(
+    SELECTCOLUMNS(__CurrentVisible, "__Project", FactProjectMonthly[ProjectKey]),
+    SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Project", DimProject[ProjectKey])
+)
+VAR __Rows = FILTER(__AllRows, FactProjectMonthly[SnapshotKey] IN __PriorKeys && FactProjectMonthly[ProjectKey] IN __MatchedProjects)
+RETURN 100 * DIVIDE(SUMX(FILTER(__Rows, NOT ISBLANK(FactProjectMonthly[ActualProgressPct]) && NOT ISBLANK(FactProjectMonthly[PlannedProgressPct])), FactProjectMonthly[ActualProgressPct]-FactProjectMonthly[PlannedProgressPct]), COUNTROWS(FILTER(__Rows, NOT ISBLANK(FactProjectMonthly[ActualProgressPct]) && NOT ISBLANK(FactProjectMonthly[PlannedProgressPct]))))
+
+// [Forecast Delay Days - Project Average - Matched Prior]   format: 0.0" days"
+Forecast Delay Days - Project Average - Matched Prior =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+
+VAR __PriorMonth = [Comparison Reporting Month]
+VAR __PriorDateKey = IF(NOT ISBLANK(__PriorMonth), YEAR(__PriorMonth)*10000+MONTH(__PriorMonth)*100+DAY(__PriorMonth))
+VAR __PriorCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__PriorMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __PriorMonth),
+        "__PriorSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __PriorDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __PriorKeys = SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Key", [__PriorSnapshot])
+
+VAR __MatchedProjects = INTERSECT(
+    SELECTCOLUMNS(__CurrentVisible, "__Project", FactProjectMonthly[ProjectKey]),
+    SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Project", DimProject[ProjectKey])
+)
+VAR __Rows = FILTER(__AllRows, FactProjectMonthly[SnapshotKey] IN __PriorKeys && FactProjectMonthly[ProjectKey] IN __MatchedProjects)
+RETURN DIVIDE(SUMX(__Rows, FactProjectMonthly[ForecastDelayDays]), COUNTX(__Rows, FactProjectMonthly[ForecastDelayDays]))
+// ======================================================================
+// 04 Comparison Changes
+// ======================================================================
+
+// [Portfolio Health - Project Average Change - Matched Score Points]   format: 0.0" score points";-0.0" score points";0.0" score points"
+Portfolio Health - Project Average Change - Matched Score Points =
+VAR c=[Portfolio Health - Project Average - Matched Current] VAR p=[Portfolio Health - Project Average - Matched Prior] RETURN IF(NOT ISBLANK(c)&&NOT ISBLANK(p),(c-p)*1)
+
+// [Benefit Realisation % Change - Matched pp]   format: 0.0" pp";-0.0" pp";0.0" pp"
+Benefit Realisation % Change - Matched pp =
+VAR c=[Benefit Realisation % - Matched Current] VAR p=[Benefit Realisation % - Matched Prior] RETURN IF(NOT ISBLANK(c)&&NOT ISBLANK(p),(c-p)*100)
+
+// [Forecast Cost Overrun % Change - Matched pp]   format: 0.0" pp";-0.0" pp";0.0" pp"
+Forecast Cost Overrun % Change - Matched pp =
+VAR c=[Forecast Cost Overrun % - Matched Current] VAR p=[Forecast Cost Overrun % - Matched Prior] RETURN IF(NOT ISBLANK(c)&&NOT ISBLANK(p),(c-p)*100)
+// ======================================================================
+// 05 Monthly Trends
+// ======================================================================
+
+// [Benefit Realisation % - Monthly Trend]   format: 0.0%;(0.0%);0.0%
+Benefit Realisation % - Monthly Trend =
+IF(COUNTROWS(SUMMARIZE(DimDate,DimDate[Year],DimDate[MonthNumber]))=1,[Benefit Realisation %])
+
+// [Portfolio Health - Project Average - Monthly Trend]   format: 0.0
+Portfolio Health - Project Average - Monthly Trend =
+IF(COUNTROWS(SUMMARIZE(DimDate,DimDate[Year],DimDate[MonthNumber]))=1,[Portfolio Health - Project Average])
+// ======================================================================
+// 06 Three-Month Deterioration
+// ======================================================================
+
+// [3M Deteriorating Projects]   format: #,0
+3M Deteriorating Projects =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+
+VAR __M1 = EOMONTH(__CurrentMonth,-1)
+VAR __M2 = EOMONTH(__CurrentMonth,-2)
+VAR __K1 = YEAR(__M1)*10000+MONTH(__M1)*100+DAY(__M1)
+VAR __K2 = YEAR(__M2)*10000+MONTH(__M2)*100+DAY(__M2)
+VAR __HasWindow = NOT ISBLANK(__CurrentMonth) && COUNTROWS(FILTER(__AllRows,FactProjectMonthly[ReportingDateKey]=__K1))>0 && COUNTROWS(FILTER(__AllRows,FactProjectMonthly[ReportingDateKey]=__K2))>0
+VAR __AllProjects = ALL(DimProject)
+VAR __History = ADDCOLUMNS(__Rows,
+ "__Start", VAR p=FactProjectMonthly[ProjectKey] RETURN MAXX(FILTER(__AllProjects,DimProject[ProjectKey]=p),DimProject[StartDate]),
+ "__H1", VAR p=FactProjectMonthly[ProjectKey] RETURN MAXX(TOPN(1,FILTER(__AllRows,FactProjectMonthly[ProjectKey]=p && FactProjectMonthly[ReportingDateKey]<=__K1),FactProjectMonthly[ReportingDateKey],DESC),FactProjectMonthly[PortfolioHealthScore]),
+ "__H2", VAR p=FactProjectMonthly[ProjectKey] RETURN MAXX(TOPN(1,FILTER(__AllRows,FactProjectMonthly[ProjectKey]=p && FactProjectMonthly[ReportingDateKey]<=__K2),FactProjectMonthly[ReportingDateKey],DESC),FactProjectMonthly[PortfolioHealthScore]))
+VAR __Cohort = FILTER(__History,__HasWindow && NOT ISBLANK([__Start]) && [__Start]<=__M2 && NOT ISBLANK(FactProjectMonthly[PortfolioHealthScore]) && NOT ISBLANK([__H1]) && NOT ISBLANK([__H2]))
+VAR __Declining = FILTER(__Cohort,FactProjectMonthly[PortfolioHealthScore]<[__H1] && [__H1]<[__H2])
+RETURN IF(__HasWindow && NOT ISEMPTY(__Cohort),COALESCE(COUNTROWS(__Declining),0))
+// ======================================================================
+// 08 Portfolio Health Page
+// ======================================================================
+
+// [Red Amber Project Share]   format: 0.0%
+Red Amber Project Share =
+DIVIDE([Red Projects]+[Amber Projects],[Projects As Of])
+
+// [Project Snapshot Status]
+Project Snapshot Status =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN IF(HASONEVALUE(DimProject[ProjectKey]),CONCATENATEX(__Rows,FactProjectMonthly[ProjectStatus],""))
+// ======================================================================
+// 09 Delivery Risk\Current
+// ======================================================================
+
+// [Capacity Coverage %]   format: 0.0%
+Capacity Coverage % =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN DIVIDE(SUMX(__Rows,FactProjectMonthly[AvailableResourceHours]),SUMX(__Rows,FactProjectMonthly[PlannedResourceHours]))
+
+// [Capacity Gap Hours - Signed]   format: +#,0;-#,0;0
+Capacity Gap Hours - Signed =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows,IF(NOT ISBLANK(FactProjectMonthly[PlannedResourceHours]) && NOT ISBLANK(FactProjectMonthly[AvailableResourceHours]),FactProjectMonthly[AvailableResourceHours]-FactProjectMonthly[PlannedResourceHours]))
+
+// [Critical Milestones Overdue]   format: #,0
+Critical Milestones Overdue =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows,FactProjectMonthly[CriticalMilestonesOverdue])
+
+// [Critical Risks]   format: #,0
+Critical Risks =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows,FactProjectMonthly[CriticalRisks])
+
+// [Milestones Overdue - Recorded]   format: #,0
+Milestones Overdue - Recorded =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows,FactProjectMonthly[OverdueMilestones])
+
+// [Noncritical Milestones Overdue]   format: #,0
+Noncritical Milestones Overdue =
+VAR a=[Milestones Overdue - Recorded] VAR c=[Critical Milestones Overdue] RETURN IF(NOT ISBLANK(a) && NOT ISBLANK(c),a-c)
+
+// [Overdue Mitigation Actions]   format: #,0
+Overdue Mitigation Actions =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows,FactProjectMonthly[OverdueMitigationActions])
+
+// [Delayed Projects]   format: 0
+Delayed Projects =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows,IF(FactProjectMonthly[ForecastDelayDays]>0,1,0))
+
+// [Open Risks]   format: #,0
+Open Risks =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows,FactProjectMonthly[OpenRisks])
+
+// [Risk Exposure Score - Project Average]   format: 0.0
+Risk Exposure Score - Project Average =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN AVERAGEX(__Rows,FactProjectMonthly[RiskExposureScore])
+// ======================================================================
+// 09 Delivery Risk\Matched Changes
+// ======================================================================
+
+// [Critical Milestones Overdue Change - Matched count]   format: +0.0;-0.0;0.0
+Critical Milestones Overdue Change - Matched count =
+VAR c=[Critical Milestones Overdue - Matched Current] VAR p=[Critical Milestones Overdue - Matched Prior] RETURN IF(NOT ISBLANK(c) && NOT ISBLANK(p),(c-p))
+// ======================================================================
+// 09 Delivery Risk\Matched Current
+// ======================================================================
+
+// [Critical Milestones Overdue - Matched Current]   format: #,0
+Critical Milestones Overdue - Matched Current =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+
+VAR __PriorMonth = [Comparison Reporting Month]
+VAR __PriorDateKey = IF(NOT ISBLANK(__PriorMonth), YEAR(__PriorMonth)*10000+MONTH(__PriorMonth)*100+DAY(__PriorMonth))
+VAR __PriorCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__PriorMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __PriorMonth),
+        "__PriorSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __PriorDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __PriorKeys = SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Key", [__PriorSnapshot])
+
+VAR __MatchedProjects = INTERSECT(
+    SELECTCOLUMNS(__CurrentVisible, "__Project", FactProjectMonthly[ProjectKey]),
+    SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Project", DimProject[ProjectKey])
+)
+VAR __Rows = FILTER(__CurrentVisible, FactProjectMonthly[ProjectKey] IN __MatchedProjects)
+RETURN SUMX(__Rows,FactProjectMonthly[CriticalMilestonesOverdue])
+// ======================================================================
+// 09 Delivery Risk\Matched Prior
+// ======================================================================
+
+// [Critical Milestones Overdue - Matched Prior]   format: #,0
+Critical Milestones Overdue - Matched Prior =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+
+VAR __PriorMonth = [Comparison Reporting Month]
+VAR __PriorDateKey = IF(NOT ISBLANK(__PriorMonth), YEAR(__PriorMonth)*10000+MONTH(__PriorMonth)*100+DAY(__PriorMonth))
+VAR __PriorCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__PriorMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __PriorMonth),
+        "__PriorSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __PriorDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __PriorKeys = SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Key", [__PriorSnapshot])
+
+VAR __MatchedProjects = INTERSECT(
+    SELECTCOLUMNS(__CurrentVisible, "__Project", FactProjectMonthly[ProjectKey]),
+    SELECTCOLUMNS(FILTER(__PriorCandidates, NOT ISBLANK([__PriorSnapshot])), "__Project", DimProject[ProjectKey])
+)
+VAR __Rows = FILTER(__AllRows, FactProjectMonthly[SnapshotKey] IN __PriorKeys && FactProjectMonthly[ProjectKey] IN __MatchedProjects)
+RETURN SUMX(__Rows,FactProjectMonthly[CriticalMilestonesOverdue])
+// ======================================================================
+// 09 Delivery Risk\Page 2 Cards
+// ======================================================================
+
+// [P2 Projects with Critical Milestones]   format: #,0
+P2 Projects with Critical Milestones =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows,IF(FactProjectMonthly[CriticalMilestonesOverdue]>0,1,0))
+
+// [P2 Delayed Budget EUR]   format: €#,0
+P2 Delayed Budget EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN IF(COUNTROWS(__Rows)=0,BLANK(),COALESCE(SUMX(FILTER(__Rows,FactProjectMonthly[ForecastDelayDays]>0),FactProjectMonthly[BaselineBudgetEUR]),0))
+
+// [P2 Reporting Projects with Shortfall]   format: #,0
+P2 Reporting Projects with Shortfall =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(FILTER(__Rows,FactProjectMonthly[ReportingDateKey]=__CurrentDateKey),IF(FactProjectMonthly[PlannedResourceHours]>FactProjectMonthly[AvailableResourceHours],1,0))
+// ======================================================================
+// 09 Delivery Risk\Presentation
+// ======================================================================
+
+// [Capacity Shortfall Hours - Observed This Month]   format: #,0
+Capacity Shortfall Hours - Observed This Month =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(FILTER(__Rows,FactProjectMonthly[ReportingDateKey]=__CurrentDateKey),MAX(0,FactProjectMonthly[PlannedResourceHours]-FactProjectMonthly[AvailableResourceHours]))
+
+// [Delivery Snapshot Month]   format: dd mmm yyyy
+Delivery Snapshot Month =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN IF(COUNTROWS(__Rows)=1,VAR k=MAXX(__Rows,FactProjectMonthly[ReportingDateKey]) RETURN DATE(INT(k/10000),INT(MOD(k,10000)/100),MOD(k,100)))
+
+// [Delivery Projects Reporting This Month]   format: #,0
+Delivery Projects Reporting This Month =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN IF(COUNTROWS(__Rows)>0,COUNTROWS(FILTER(__Rows,FactProjectMonthly[ReportingDateKey]=__CurrentDateKey))+0)
+
+// [Projects with Overdue Mitigations]   format: #,0
+Projects with Overdue Mitigations =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(__Rows,IF(FactProjectMonthly[OverdueMitigationActions]>0,1,0))
+
+// [Capacity Available Hours - Observed This Month]   format: #,0
+Capacity Available Hours - Observed This Month =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(FILTER(__Rows,FactProjectMonthly[ReportingDateKey]=__CurrentDateKey),FactProjectMonthly[AvailableResourceHours])
+
+// [Capacity Planned Hours - Observed This Month]   format: #,0
+Capacity Planned Hours - Observed This Month =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(FILTER(__Rows,FactProjectMonthly[ReportingDateKey]=__CurrentDateKey),FactProjectMonthly[PlannedResourceHours])
+// ======================================================================
+// 09 Delivery Risk\Table Formatting
+// ======================================================================
+
+// [P2 Critical Risk Cell Background]
+P2 Critical Risk Cell Background =
+VAR V =
+    [Critical Risks]
+
+RETURN
+    IF (
+        NOT HASONEVALUE ( DimProject[ProjectKey] ),
+        BLANK (),
+        IF (
+            ISBLANK ( V ),
+            "#35373A",
+            IF (
+                V > 0,
+                "#3D2D31",
+                "#303235"
+            )
+        )
+    )
+
+// [P2 Milestone Cell Background]
+P2 Milestone Cell Background =
+VAR V =
+    [Critical Milestones Overdue]
+
+RETURN
+    IF (
+        NOT HASONEVALUE ( DimProject[ProjectKey] ),
+        BLANK (),
+        IF (
+            ISBLANK ( V ),
+            "#35373A",
+            IF (
+                V > 0,
+                "#3D2D31",
+                "#303235"
+            )
+        )
+    )
+
+// [P2 Mitigation Cell Background]
+P2 Mitigation Cell Background =
+VAR V =
+    [Overdue Mitigation Actions]
+
+RETURN
+    IF (
+        NOT HASONEVALUE ( DimProject[ProjectKey] ),
+        BLANK (),
+        IF (
+            ISBLANK ( V ),
+            "#35373A",
+            IF (
+                V > 0,
+                "#3B3428",
+                "#303235"
+            )
+        )
+    )
+
+// [P2 Shortfall Cell Background]
+P2 Shortfall Cell Background =
+VAR V =
+    [Capacity Shortfall Hours - Observed This Month]
+
+RETURN
+    IF (
+        NOT HASONEVALUE ( DimProject[ProjectKey] ),
+        BLANK (),
+        IF (
+            ISBLANK ( V ),
+            "#35373A",
+            IF (
+                V > 0,
+                "#3B3428",
+                "#303235"
+            )
+        )
+    )
+// ======================================================================
+// 10 PMO KPI Context
+// ======================================================================
+
+// [PMO Reporting Freshness %]   format: 0.0%
+PMO Reporting Freshness % =
+DIVIDE([Delivery Projects Reporting This Month],[Projects As Of])
+// ======================================================================
+// 11 Value and Decisions\00 Editable Thresholds
+// ======================================================================
+
+// [Decision T Scope Comparable Confirmed]   format: 0.##
+Decision T Scope Comparable Confirmed =
+0
+
+// [Decision T Max Snapshot Age Months]   format: 0.##
+Decision T Max Snapshot Age Months =
+0
+
+// [Decision T Low Alignment]   format: 0.##
+Decision T Low Alignment =
+40
+
+// [Decision T High Alignment]   format: 0.##
+Decision T High Alignment =
+70
+
+// [Decision T Weak Gross Benefit Ratio]   format: 0.##
+Decision T Weak Gross Benefit Ratio =
+1
+
+// [Decision T Strong Gross Benefit Ratio]   format: 0.##
+Decision T Strong Gross Benefit Ratio =
+1.5
+
+// [Decision T Severe Health Score]   format: 0.##
+Decision T Severe Health Score =
+50
+
+// [Decision T Recovery Health Score]   format: 0.##
+Decision T Recovery Health Score =
+70
+
+// [Decision T Healthy Score]   format: 0.##
+Decision T Healthy Score =
+80
+
+// [Decision T Severe Capacity Coverage]   format: 0.##
+Decision T Severe Capacity Coverage =
+0.85
+
+// [Decision T Capacity Balance]   format: 0.##
+Decision T Capacity Balance =
+1
+
+// [Decision T Low Risk Score]   format: 0.##
+Decision T Low Risk Score =
+50
+
+// [Decision T High Risk Score]   format: 0.##
+Decision T High Risk Score =
+100
+
+// [Decision T Critical Risk Trigger]   format: 0.##
+Decision T Critical Risk Trigger =
+3
+
+// [Decision T Delay Trigger Days]   format: 0.##
+Decision T Delay Trigger Days =
+0
+
+// [Decision T Critical Milestone Trigger]   format: 0.##
+Decision T Critical Milestone Trigger =
+0
+
+// [Decision T Mitigation Trigger]   format: 0.##
+Decision T Mitigation Trigger =
+0
+// ======================================================================
+// 11 Value and Decisions\01 Value Measures
+// ======================================================================
+
+// [Benefit Gap to Plan EUR]   format: €#,0;(€#,0);€0
+Benefit Gap to Plan EUR =
+VAR p=[Planned Benefit to Date EUR] VAR r=[Realised Benefit to Date EUR] RETURN IF(NOT ISBLANK(p) && NOT ISBLANK(r),p-r)
+
+// [Gross Forecast Benefit to Budget Ratio]   format: 0.00"x"
+Gross Forecast Benefit to Budget Ratio =
+VAR b=[Budget EUR] VAR f=[Forecast Benefit EUR] RETURN IF(NOT ISBLANK(b) && NOT ISBLANK(f) && b>0,DIVIDE(f,b))
+// ======================================================================
+// 11 Value and Decisions\02 Project Evidence
+// ======================================================================
+
+// [Decision Strategic Alignment]   format: 0
+Decision Strategic Alignment =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN IF(COUNTROWS(__Rows)=1,VAR k=MAXX(__Rows,FactProjectMonthly[ProjectKey]) RETURN LOOKUPVALUE(DimProject[StrategicAlignmentScore],DimProject[ProjectKey],k))
+
+// [Decision Snapshot Age Months]   format: 0
+Decision Snapshot Age Months =
+VAR d=[Delivery Snapshot Month] VAR m=[Selected Reporting Month] RETURN IF(NOT ISBLANK(d) && NOT ISBLANK(m),DATEDIFF(d,m,MONTH))
+
+// [Selected Project Manager]
+Selected Project Manager =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN IF(COUNTROWS(__Rows)=1,MAXX(__Rows,RELATED(DimProjectManager[EmployeeName])))
+
+// [Selected Project Sponsor]
+Selected Project Sponsor =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN IF(COUNTROWS(__Rows)=1,MAXX(__Rows,RELATED(DimSponsor[EmployeeName])))
+// ======================================================================
+// 11 Value and Decisions\04 Decision Rules
+// ======================================================================
+
+// [Decision Thresholds Valid]   format: 0
+Decision Thresholds Valid =
+VAR __scope=[Decision T Scope Comparable Confirmed]
+RETURN INT(__scope IN {0,1} && [Decision T Max Snapshot Age Months]>=0 && MOD([Decision T Max Snapshot Age Months],1)=0 &&
+[Decision T Low Alignment]>=0 && [Decision T Low Alignment]<[Decision T High Alignment] && [Decision T High Alignment]<=100 &&
+[Decision T Weak Gross Benefit Ratio]>0 && [Decision T Strong Gross Benefit Ratio]>=[Decision T Weak Gross Benefit Ratio] &&
+[Decision T Severe Health Score]>=0 && [Decision T Severe Health Score]<[Decision T Recovery Health Score] && [Decision T Recovery Health Score]<=[Decision T Healthy Score] && [Decision T Healthy Score]<=100 &&
+[Decision T Severe Capacity Coverage]>0 && [Decision T Severe Capacity Coverage]<[Decision T Capacity Balance] &&
+[Decision T Low Risk Score]>=0 && [Decision T High Risk Score]>[Decision T Low Risk Score] &&
+[Decision T Critical Risk Trigger]>=0 && [Decision T Delay Trigger Days]>=0 && [Decision T Critical Milestone Trigger]>=0 && [Decision T Mitigation Trigger]>=0)
+
+// [Project Decision Recommendation]
+Project Decision Recommendation =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+VAR __n=(COUNTROWS(__Rows))
+VAR __valid=[Decision Thresholds Valid] VAR __missing=(IF((COUNTROWS(__Rows))=1,IF(ISBLANK((MAXX(__Rows,LOOKUPVALUE(DimProject[StrategicAlignmentScore],DimProject[ProjectKey],FactProjectMonthly[ProjectKey])))),"alignment; ","")&IF(ISBLANK((IF(MAXX(__Rows,FactProjectMonthly[BaselineBudgetEUR])>0,DIVIDE(MAXX(__Rows,FactProjectMonthly[ForecastBenefitEUR]),MAXX(__Rows,FactProjectMonthly[BaselineBudgetEUR]))))),"gross benefit/budget (positive budget required); ","")&IF(ISBLANK((MAXX(__Rows,FactProjectMonthly[PortfolioHealthScore]))),"health; ","")&IF(ISBLANK((DIVIDE(MAXX(__Rows,FactProjectMonthly[AvailableResourceHours]),MAXX(__Rows,FactProjectMonthly[PlannedResourceHours])))),"capacity coverage (positive planned hours required); ","")&IF(ISBLANK((MAXX(__Rows,FactProjectMonthly[RiskExposureScore]))),"risk exposure; ","")&IF(ISBLANK((MAXX(__Rows,FactProjectMonthly[CriticalRisks]))),"critical risks; ","")&IF(ISBLANK((MAXX(__Rows,FactProjectMonthly[CriticalMilestonesOverdue]))),"overdue critical milestones; ","")&IF(ISBLANK((MAXX(__Rows,FactProjectMonthly[OverdueMitigationActions]))),"overdue mitigation actions; ","")&IF(ISBLANK((MAXX(__Rows,FactProjectMonthly[ForecastDelayDays]))),"recorded delay; ","")&IF(ISBLANK([Delivery Snapshot Month]),"snapshot month; ","")&IF(ISBLANK((MAXX(__Rows,FactProjectMonthly[ProjectStatus]))),"status; ","")))
+VAR __status=(MAXX(__Rows,FactProjectMonthly[ProjectStatus])) VAR __age=(VAR __k=MAXX(__Rows,FactProjectMonthly[ReportingDateKey]) RETURN IF(NOT ISBLANK(__k),DATEDIFF(DATE(INT(__k/10000),MOD(INT(__k/100),100),MOD(__k,100)),__CurrentMonth,MONTH)))
+VAR __a=(MAXX(__Rows,LOOKUPVALUE(DimProject[StrategicAlignmentScore],DimProject[ProjectKey],FactProjectMonthly[ProjectKey]))) VAR __v=(IF(MAXX(__Rows,FactProjectMonthly[BaselineBudgetEUR])>0,DIVIDE(MAXX(__Rows,FactProjectMonthly[ForecastBenefitEUR]),MAXX(__Rows,FactProjectMonthly[BaselineBudgetEUR]))))
+VAR __h=(MAXX(__Rows,FactProjectMonthly[PortfolioHealthScore])) VAR __c=(DIVIDE(MAXX(__Rows,FactProjectMonthly[AvailableResourceHours]),MAXX(__Rows,FactProjectMonthly[PlannedResourceHours]))) VAR __r=(MAXX(__Rows,FactProjectMonthly[RiskExposureScore]))
+VAR __cr=(MAXX(__Rows,FactProjectMonthly[CriticalRisks])) VAR __cm=(MAXX(__Rows,FactProjectMonthly[CriticalMilestonesOverdue])) VAR __ma=(MAXX(__Rows,FactProjectMonthly[OverdueMitigationActions])) VAR __delay=(MAXX(__Rows,FactProjectMonthly[ForecastDelayDays]))
+VAR __term=__a<[Decision T Low Alignment] && __v<[Decision T Weak Gross Benefit Ratio] && __h<[Decision T Severe Health Score] && __r>=[Decision T High Risk Score]
+VAR __pause=__status="Paused" || (__a<[Decision T Low Alignment] && __v<[Decision T Weak Gross Benefit Ratio]) || (__c<[Decision T Severe Capacity Coverage] && __r>=[Decision T High Risk Score])
+VAR __recover=__h<[Decision T Recovery Health Score] || __v<[Decision T Weak Gross Benefit Ratio] || __c<[Decision T Capacity Balance] || __cr>=[Decision T Critical Risk Trigger] || __cm>[Decision T Critical Milestone Trigger] || __ma>[Decision T Mitigation Trigger] || __delay>[Decision T Delay Trigger Days]
+VAR __accelerate=__a>=[Decision T High Alignment] && __v>=[Decision T Strong Gross Benefit Ratio] && __h>=[Decision T Healthy Score] && __c>=[Decision T Capacity Balance] && __r<=[Decision T Low Risk Score] && __cr=0 && __cm=0 && __ma=0 && __delay<=[Decision T Delay Trigger Days]
+RETURN IF(__n=1,SWITCH(TRUE(),__valid<>1,"Review",LEN(__missing)>0,"Review",NOT(__status IN {"Active","Paused"}),"Review",__age>[Decision T Max Snapshot Age Months],"Review",__term,IF([Decision T Scope Comparable Confirmed]=1,"Terminate candidate","Review"),__pause,"Pause",__recover,"Recover",__accelerate,"Accelerate","Review"))
+
+// [Decision Missing Evidence]
+Decision Missing Evidence =
+IF([Projects As Of]=1,IF(ISBLANK([Decision Strategic Alignment]),"alignment; ","")&IF(ISBLANK([Gross Forecast Benefit to Budget Ratio]),"gross benefit/budget (positive budget required); ","")&IF(ISBLANK([Portfolio Health - Project Average]),"health; ","")&IF(ISBLANK([Capacity Coverage %]),"capacity coverage (positive planned hours required); ","")&IF(ISBLANK([Risk Exposure Score - Project Average]),"risk exposure; ","")&IF(ISBLANK([Critical Risks]),"critical risks; ","")&IF(ISBLANK([Critical Milestones Overdue]),"overdue critical milestones; ","")&IF(ISBLANK([Overdue Mitigation Actions]),"overdue mitigation actions; ","")&IF(ISBLANK([Forecast Delay Days - Project Average]),"recorded delay; ","")&IF(ISBLANK([Delivery Snapshot Month]),"snapshot month; ","")&IF(ISBLANK([Project Snapshot Status]),"status; ",""))
+
+// [Project Decision Reason]
+Project Decision Reason =
+VAR __n=[Projects As Of]
+VAR __valid=[Decision Thresholds Valid] VAR __missing=[Decision Missing Evidence]
+VAR __status=[Project Snapshot Status] VAR __age=[Decision Snapshot Age Months]
+VAR __a=[Decision Strategic Alignment] VAR __v=[Gross Forecast Benefit to Budget Ratio]
+VAR __h=[Portfolio Health - Project Average] VAR __c=[Capacity Coverage %] VAR __r=[Risk Exposure Score - Project Average]
+VAR __cr=[Critical Risks] VAR __cm=[Critical Milestones Overdue] VAR __ma=[Overdue Mitigation Actions] VAR __delay=[Forecast Delay Days - Project Average]
+VAR __term=__a<[Decision T Low Alignment] && __v<[Decision T Weak Gross Benefit Ratio] && __h<[Decision T Severe Health Score] && __r>=[Decision T High Risk Score]
+VAR __pause=__status="Paused" || (__a<[Decision T Low Alignment] && __v<[Decision T Weak Gross Benefit Ratio]) || (__c<[Decision T Severe Capacity Coverage] && __r>=[Decision T High Risk Score])
+VAR __recover=__h<[Decision T Recovery Health Score] || __v<[Decision T Weak Gross Benefit Ratio] || __c<[Decision T Capacity Balance] || __cr>=[Decision T Critical Risk Trigger] || __cm>[Decision T Critical Milestone Trigger] || __ma>[Decision T Mitigation Trigger] || __delay>[Decision T Delay Trigger Days]
+VAR __accelerate=__a>=[Decision T High Alignment] && __v>=[Decision T Strong Gross Benefit Ratio] && __h>=[Decision T Healthy Score] && __c>=[Decision T Capacity Balance] && __r<=[Decision T Low Risk Score] && __cr=0 && __cm=0 && __ma=0 && __delay<=[Decision T Delay Trigger Days]
+VAR __action=[Project Decision Recommendation]
+RETURN IF(__n=1,SWITCH(TRUE(),
+__valid<>1,"Invalid threshold configuration; fix policy before classifying.",
+LEN(__missing)>0,"Missing evidence: "&__missing,
+NOT(__status IN {"Active","Paused"}),"Last reported status is "&__status&"; monitor/archive rather than prescribe an active-delivery action.",
+__age>[Decision T Max Snapshot Age Months],"Snapshot is "&FORMAT(__age,"0")&" months old, above allowed "&FORMAT([Decision T Max Snapshot Age Months],"0")&"; obtain current evidence.",
+__term && [Decision T Scope Comparable Confirmed]<>1,"Termination screening conditions met, but benefit/cost scope is unconfirmed. Inconclusive; review business case and constraints.",
+__term,"Termination-review screen: low alignment, weak gross benefit ratio, severe health and high risk. Validate obligations, exit costs, alternatives and approvals before any decision.",
+__action="Pause","Pause review: "&IF(__status="Paused","already reported Paused; ","")&IF(__a<[Decision T Low Alignment] && __v<[Decision T Weak Gross Benefit Ratio],"low alignment and weak value; ","")&IF(__c<[Decision T Severe Capacity Coverage] && __r>=[Decision T High Risk Score],"severe capacity shortage with high risk; ",""),
+__action="Recover","Recovery review: "&IF(__h<[Decision T Recovery Health Score],"health below recovery threshold; ","")&IF(__v<[Decision T Weak Gross Benefit Ratio],"gross benefit ratio below weak-value threshold; ","")&IF(__c<[Decision T Capacity Balance],"capacity below balance; ","")&IF(__cr>=[Decision T Critical Risk Trigger],"critical risk trigger; ","")&IF(__cm>[Decision T Critical Milestone Trigger],"overdue critical milestones; ","")&IF(__ma>[Decision T Mitigation Trigger],"overdue mitigation actions; ","")&IF(__delay>[Decision T Delay Trigger Days],"positive recorded delay beyond threshold; ",""),
+__action="Accelerate","Acceleration review: high alignment, strong gross benefit ratio, healthy delivery, balanced capacity and low risk; no critical risk, overdue critical milestone, overdue mitigation or excess recorded delay.",
+"Complete current evidence, but no higher-priority action rule met. Continue review; this is not a no-risk assurance."))
+
+// [Decision Recover Projects]   format: 0
+Decision Recover Projects =
+IF(NOT ISBLANK([Projects As Of]),SUMX(VALUES(DimProject[ProjectKey]),IF([Project Decision Recommendation]="Recover",1,0)))
+
+// [Decision Pause Projects]   format: 0
+Decision Pause Projects =
+IF(NOT ISBLANK([Projects As Of]),SUMX(VALUES(DimProject[ProjectKey]),IF([Project Decision Recommendation]="Pause",1,0)))
+
+// [Decision Terminate candidate Projects]   format: 0
+Decision Terminate candidate Projects =
+IF(NOT ISBLANK([Projects As Of]),SUMX(VALUES(DimProject[ProjectKey]),IF([Project Decision Recommendation]="Terminate candidate",1,0)))
+
+// [Projects Requiring Intervention]   format: 0
+Projects Requiring Intervention =
+VAR __n=[Projects As Of] RETURN IF(NOT ISBLANK(__n),[Decision Recover Projects]+[Decision Pause Projects]+[Decision Terminate candidate Projects])
+// ======================================================================
+// 11 Value and Decisions\05 Presentation and Trends
+// ======================================================================
+
+// [Decision Stale Projects]   format: 0
+Decision Stale Projects =
+IF(NOT ISBLANK([Projects As Of]),SUMX(VALUES(DimProject[ProjectKey]),IF([Projects As Of]=1 && [Decision Snapshot Age Months]>[Decision T Max Snapshot Age Months],1,0)))
+// ======================================================================
+// 11 Value and Decisions\07 Decision Review
+// ======================================================================
+
+// [P3 Accelerate Budget EUR]   format: €#,0;−€#,0;€0
+P3 Accelerate Budget EUR =
+SUMX(FILTER(VALUES(DimProject[ProjectKey]),[Projects As Of]>0 && [Project Decision Recommendation]="Accelerate"),[Budget EUR])
+
+// [P3 Benefit Revision Down EUR]   format: €#,0
+P3 Benefit Revision Down EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(FILTER(__Rows,NOT ISBLANK(FactProjectMonthly[ForecastBenefitEUR]) && NOT ISBLANK(FactProjectMonthly[PlannedBenefitEUR]) && FactProjectMonthly[ForecastBenefitEUR]-FactProjectMonthly[PlannedBenefitEUR]<0),FactProjectMonthly[ForecastBenefitEUR]-FactProjectMonthly[PlannedBenefitEUR])
+
+// [P3 Benefit Revision Up EUR]   format: €#,0
+P3 Benefit Revision Up EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(FILTER(__Rows,NOT ISBLANK(FactProjectMonthly[ForecastBenefitEUR]) && NOT ISBLANK(FactProjectMonthly[PlannedBenefitEUR]) && FactProjectMonthly[ForecastBenefitEUR]-FactProjectMonthly[PlannedBenefitEUR]>=0),FactProjectMonthly[ForecastBenefitEUR]-FactProjectMonthly[PlannedBenefitEUR])
+
+// [P3 Evidence Age Label]
+P3 Evidence Age Label =
+IF([Projects As Of]=1,VAR A=[Decision Snapshot Age Months] RETURN IF(ISBLANK(A),"Missing",IF(A=0,"Current",FORMAT(A,"0")&" mo old")))
+
+// [P3 Exit Review Budget EUR]   format: €#,0;−€#,0;€0
+P3 Exit Review Budget EUR =
+SUMX(
+ FILTER(VALUES(DimProject[ProjectKey]),[Projects As Of]>0 && [Project Decision Recommendation]="Terminate candidate"),
+ [Budget EUR])
+
+// [P3 Healthy Delivery Benefit Gap EUR]   format: €#,0
+P3 Healthy Delivery Benefit Gap EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(FILTER(__Rows,NOT ISBLANK(FactProjectMonthly[PlannedBenefitToDateEUR]) && NOT ISBLANK(FactProjectMonthly[RealisedBenefitToDateEUR]) && NOT ISBLANK(FactProjectMonthly[PortfolioHealthScore]) && FactProjectMonthly[PortfolioHealthScore]>=[Decision T Healthy Score] && FactProjectMonthly[PlannedBenefitToDateEUR]-FactProjectMonthly[RealisedBenefitToDateEUR]>0),FactProjectMonthly[PlannedBenefitToDateEUR]-FactProjectMonthly[RealisedBenefitToDateEUR])
+
+// [P3 Other Delivery Benefit Gap EUR]   format: €#,0
+P3 Other Delivery Benefit Gap EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(FILTER(__Rows,NOT ISBLANK(FactProjectMonthly[PlannedBenefitToDateEUR]) && NOT ISBLANK(FactProjectMonthly[RealisedBenefitToDateEUR]) && (ISBLANK(FactProjectMonthly[PortfolioHealthScore]) || FactProjectMonthly[PortfolioHealthScore]<[Decision T Healthy Score]) && FactProjectMonthly[PlannedBenefitToDateEUR]-FactProjectMonthly[RealisedBenefitToDateEUR]>0),FactProjectMonthly[PlannedBenefitToDateEUR]-FactProjectMonthly[RealisedBenefitToDateEUR])
+
+// [P3 Pause Budget EUR]   format: €#,0;−€#,0;€0
+P3 Pause Budget EUR =
+SUMX(
+ FILTER(VALUES(DimProject[ProjectKey]),[Projects As Of]>0 && [Project Decision Recommendation]="Pause"),
+ [Budget EUR])
+
+// [P3 Positive Benefit Gap EUR]   format: €#,0
+P3 Positive Benefit Gap EUR =
+VAR __AllRows = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS())
+VAR __Projects = SUMMARIZE(DimProject, DimProject[ProjectKey], DimProject[StartDate])
+
+VAR __CurrentMonth = [Selected Reporting Month]
+VAR __CurrentDateKey = IF(NOT ISBLANK(__CurrentMonth), YEAR(__CurrentMonth)*10000+MONTH(__CurrentMonth)*100+DAY(__CurrentMonth))
+VAR __CurrentCandidates =
+    ADDCOLUMNS(
+        FILTER(__Projects, NOT ISBLANK(__CurrentMonth) && NOT ISBLANK(DimProject[StartDate]) && DimProject[StartDate] <= __CurrentMonth),
+        "__CurrentSnapshot",
+        VAR __Project = DimProject[ProjectKey]
+        RETURN MAXX(
+            TOPN(1, FILTER(__AllRows, FactProjectMonthly[ProjectKey] = __Project && FactProjectMonthly[ReportingDateKey] <= __CurrentDateKey), FactProjectMonthly[ReportingDateKey], DESC),
+            FactProjectMonthly[SnapshotKey]
+        )
+    )
+VAR __CurrentKeys = SELECTCOLUMNS(FILTER(__CurrentCandidates, NOT ISBLANK([__CurrentSnapshot])), "__Key", [__CurrentSnapshot])
+VAR __CurrentVisible = CALCULATETABLE(FactProjectMonthly, REMOVEFILTERS(DimDate), REMOVEFILTERS(FactProjectMonthly[ReportingDateKey]), KEEPFILTERS(TREATAS(__CurrentKeys, FactProjectMonthly[SnapshotKey])))
+VAR __Rows = __CurrentVisible
+RETURN SUMX(FILTER(__Rows,NOT ISBLANK(FactProjectMonthly[PlannedBenefitToDateEUR]) && NOT ISBLANK(FactProjectMonthly[RealisedBenefitToDateEUR]) && FactProjectMonthly[PlannedBenefitToDateEUR]-FactProjectMonthly[RealisedBenefitToDateEUR]>0),FactProjectMonthly[PlannedBenefitToDateEUR]-FactProjectMonthly[RealisedBenefitToDateEUR])
+
+// [P3 Recovery Budget EUR]   format: €#,0;−€#,0;€0
+P3 Recovery Budget EUR =
+SUMX(
+ FILTER(VALUES(DimProject[ProjectKey]),[Projects As Of]>0 && [Project Decision Recommendation]="Recover"),
+ [Budget EUR])
+
+// [P3 Review Budget EUR]   format: €#,0;−€#,0;€0
+P3 Review Budget EUR =
+SUMX(FILTER(VALUES(DimProject[ProjectKey]),[Projects As Of]>0 && [Project Decision Recommendation]="Review"),[Budget EUR])
+// ======================================================================
+// 13 Challenge coverage
+// ======================================================================
+
+// [PMO Progress Change - Matched pp]   format: +0.0;-0.0;0.0
+PMO Progress Change - Matched pp =
+VAR c=[Progress Gap pp - Project Average - Matched Current]
+VAR p=[Progress Gap pp - Project Average - Matched Prior]
+RETURN IF(NOT ISBLANK(c) && NOT ISBLANK(p),c-p)
+
+// [PMO Delay Change - Matched Days]   format: +0.0;-0.0;0.0
+PMO Delay Change - Matched Days =
+VAR c=[Forecast Delay Days - Project Average - Matched Current]
+VAR p=[Forecast Delay Days - Project Average - Matched Prior]
+RETURN IF(NOT ISBLANK(c) && NOT ISBLANK(p),c-p)
+
+// [PMO Benefit Realisation Score - Monthly Trend]   format: 0.0
+PMO Benefit Realisation Score - Monthly Trend =
+[Benefit Realisation % - Monthly Trend]*100
+
+// [PMO Health Spread Points]   format: 0.0
+PMO Health Spread Points =
+VAR p=FILTER(ADDCOLUMNS(VALUES(DimProject[ProjectKey]),"__h",[Portfolio Health - Project Average]),NOT ISBLANK([__h]))
+RETURN IF(COUNTROWS(p)>1,MAXX(p,[__h])-MINX(p,[__h]))

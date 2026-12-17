@@ -1,0 +1,17 @@
+# Power BI working files (the report is shared through the published link instead)
+*.pbix
+*.pbit
+.pbi/
+*.abf
+~$*
+
+# Source data is not redistributed
+*.xlsx
+*.csv
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+*.tmp

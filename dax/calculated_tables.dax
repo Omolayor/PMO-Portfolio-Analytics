@@ -1,0 +1,10 @@
+// Calculated (DAX) helper tables
+
+'Portfolio Measures' =
+DATATABLE("_MeasureTable", INTEGER, {{1}})
+
+'RAG History Period' =
+SELECTCOLUMNS(GENERATESERIES(-9,0,1),"MonthOffset",[Value],"Period",IF([Value]=0,"Current","Month "&FORMAT([Value],"0")))
+
+'Project Table Page' =
+SELECTCOLUMNS(GENERATESERIES(1,MAX(1,ROUNDUP(COUNTROWS(DimProject)/9,0)),1),"Page",[Value])
